@@ -14,6 +14,55 @@ Panggil action dengan path foldernya dan tag versi major:
 
 `@v1` selalu menunjuk rilis `v1.x.y` terbaru. Pin ke tag penuh (mis. `@v1.0.0`) atau SHA commit jika butuh build yang tidak berubah.
 
+## Pakai dengan AI agent
+
+Repo ini juga berisi skill `aegis` (`skills/aegis/SKILL.md`) supaya AI agent di repo lain memakai action Aegis saat menulis workflow, alih-alih menulis ulang langkahnya. Repo ini private, jadi setiap cara di bawah butuh akses git (SSH atau `gh auth login`) ke `jabardigitalservice/aegis`.
+
+**Claude Code**, per orang:
+
+```
+/plugin install aegis --marketplace jabardigitalservice/aegis
+```
+
+**Claude Code**, untuk semua anggota tim di sebuah repo: tambahkan ke `.claude/settings.json` repo itu, lalu commit.
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "aegis": { "source": { "source": "github", "repo": "jabardigitalservice/aegis" } }
+  },
+  "enabledPlugins": { "aegis@aegis": true }
+}
+```
+
+**Codex**:
+
+```bash
+codex plugin marketplace add jabardigitalservice/aegis
+codex plugin add aegis@aegis
+```
+
+**GitHub Copilot**:
+
+```bash
+copilot plugin marketplace add jabardigitalservice/aegis
+copilot plugin install aegis@aegis
+```
+
+**Gemini CLI**:
+
+```bash
+gemini skills install https://github.com/jabardigitalservice/aegis.git --path skills
+```
+
+**Agent lain** (Cursor, OpenCode, Windsurf, dll.):
+
+```bash
+npx skills@latest add jabardigitalservice/aegis -a <agent>
+```
+
+Plugin (Claude Code, Codex, Copilot) ter-update sendiri; cara lain perlu dijalankan ulang untuk update.
+
 ## Daftar action
 
 | Action | Fungsi |
@@ -111,5 +160,6 @@ jobs:
 3. Logika shell yang bercabang taruh di script `.sh` di folder action, dengan tes di `tests/<domain>/<nama-action>/` yang dijalankan job uji. Semua file `.sh` dicek shellcheck di CI.
 4. Pin action pihak ketiga (di luar `actions/*`) ke SHA commit, dengan komentar versinya, mis. `pnpm/action-setup@<sha>  # v6.1.1`.
 5. Tambah bagian di README ini: fungsi, tabel input/output, dan contoh pemakaian.
+6. Tambah satu baris di indeks action di `skills/aegis/SKILL.md`.
 
 Setiap PR menjalankan yamllint, actionlint, dan semua job uji.

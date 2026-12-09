@@ -1,0 +1,15 @@
+{
+  "name": "aegis",
+  "version": "1.0.0",
+  "description": "Memandu AI agent memilih dan memakai composite action Aegis (setup Node, build dan push image Docker) di workflow GitHub Actions.",
+  "author": {
+    "name": "jabardigitalservice"
+  },
+  "repository": "https://github.com/jabardigitalservice/aegis",
+  "keywords": [
+    "github-actions",
+    "ci-cd",
+    "docker",
+    "composite-actions"
+  ]
+}
