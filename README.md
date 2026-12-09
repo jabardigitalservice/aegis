@@ -47,7 +47,7 @@ steps:
 
 ### common/docker-build-push
 
-Membangun image dari Dockerfile, menyimpan cache layer di registry (`<image>:buildcache`), lalu mem-push semua tag. Base image selalu di-pull ulang. Image di-load ke Docker lokal dulu baru di-push, jadi jika build gagal tidak ada tag yang ter-push. Bisa dipakai di runner self-hosted yang punya Docker.
+Membangun image dari Dockerfile, menyimpan cache layer di registry (`<registry>/<image>:buildcache`), lalu mem-push semua tag. Base image selalu di-pull ulang. Image di-load ke Docker lokal dulu baru di-push, jadi jika build gagal tidak ada tag yang ter-push. Bisa dipakai di runner self-hosted yang punya Docker.
 
 Tag ditentukan dari event:
 
@@ -60,7 +60,7 @@ Tag ditentukan dari event:
 | Input | Default | Keterangan |
 | --- | --- | --- |
 | `registry` | wajib | Host registry, mis. `harbor.digitalservice.id` |
-| `image` | wajib | Nama image lengkap termasuk registry |
+| `image` | wajib | Nama image tanpa host registry, mis. `proyek/app`; action gagal jika diawali host registry |
 | `username` | wajib | Username registry |
 | `password` | wajib | Password atau token registry |
 | `context` | `.` | Build context |
@@ -99,7 +99,7 @@ jobs:
       - uses: jabardigitalservice/aegis/common/docker-build-push@v1
         with:
           registry: harbor.digitalservice.id
-          image: harbor.digitalservice.id/<proyek>/<image>
+          image: <proyek>/<image>
           username: ${{ secrets.HARBOR_USERNAME }}
           password: ${{ secrets.HARBOR_PASSWORD }}
 ```

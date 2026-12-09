@@ -55,7 +55,7 @@ jobs:
         uses: ./common/docker-build-push
         with:
           registry: localhost:5000
-          image: localhost:5000/aegis/fixture
+          image: aegis/fixture
           username: ci
           password: ci
           context: tests/fixtures/docker
