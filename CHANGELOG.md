@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.0](https://github.com/jabardigitalservice/aegis/compare/v1.0.0...v1.1.0) (2026-12-09)
+
+
+### Features
+
+* action deploy/deploy-fe untuk build frontend lalu push image ([5357077](https://github.com/jabardigitalservice/aegis/commit/5357077738cac5e635e8cd983f760211b2f2fc7aa246aa5331b3d2e57ef6ab7a))
+* action deploy/deploy-fe untuk build frontend lalu push image ([92a529f](https://github.com/jabardigitalservice/aegis/commit/92a529ff221d6544f3212df83225d496098bd13ca4f9cc1fb4516e496ad0b62b))
+* skill aegis mengikuti rilis dan memandu pilihan versi ([20abeb5](https://github.com/jabardigitalservice/aegis/commit/20abeb5bca98d3a1940938b9d3e9b595539196aec10ee7a5cd192c97dd7400ea))
+
 ## 1.0.0 (2026-12-09)
 
 
