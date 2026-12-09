@@ -1,0 +1,59 @@
+name: Setup Node + cache
+description: Menyiapkan Node.js, memulihkan cache dependency, lalu meng-install dependency dari lockfile (npm atau pnpm).
+
+inputs:
+  node-version:
+    description: Versi Node.js, mis. 22, 22.11.0, atau lts/*.
+    required: false
+    default: lts/*
+  working-directory:
+    description: Folder proyek yang berisi package.json dan lockfile.
+    required: false
+    default: .
+
+outputs:
+  cache-hit:
+    description: true jika cache dependency ditemukan.
+    value: ${{ steps.node.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - id: pm
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        if [ -f pnpm-lock.yaml ]; then
+          echo "name=pnpm" >> "$GITHUB_OUTPUT"
+          echo "lockfile=pnpm-lock.yaml" >> "$GITHUB_OUTPUT"
+        elif [ -f package-lock.json ]; then
+          echo "name=npm" >> "$GITHUB_OUTPUT"
+          echo "lockfile=package-lock.json" >> "$GITHUB_OUTPUT"
+        else
+          echo "::error::Tidak ada pnpm-lock.yaml atau package-lock.json di $PWD"
+          exit 1
+        fi
+
+    # Versi pnpm dibaca dari field packageManager di package.json.
+    - if: steps.pm.outputs.name == 'pnpm'
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+      with:
+        package_json_file: ${{ inputs.working-directory }}/package.json
+
+    - id: node
+      uses: actions/setup-node@v7
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: ${{ steps.pm.outputs.name }}
+        cache-dependency-path: ${{ inputs.working-directory }}/${{ steps.pm.outputs.lockfile }}
+
+    - shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        PM: ${{ steps.pm.outputs.name }}
+      run: |
+        if [ "$PM" = pnpm ]; then
+          pnpm install --frozen-lockfile
+        else
+          npm ci
+        fi

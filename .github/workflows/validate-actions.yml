@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        fixture: [node-npm]
+        fixture: [node-npm, node-pnpm]
     steps:
       - uses: actions/checkout@v7
       - uses: ./fe/setup-node-cache
