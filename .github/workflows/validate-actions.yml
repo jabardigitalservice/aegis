@@ -19,6 +19,8 @@ jobs:
         uses: docker://rhysd/actionlint:1.7.12
         with:
           args: -color
+      - name: shellcheck
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck
 
   test-fe-setup-node-cache:
     runs-on: ubuntu-latest
@@ -57,6 +59,8 @@ jobs:
           username: ci
           password: ci
           context: tests/fixtures/docker
+          # Registry uji ada di localhost runner.
+          driver-opts: network=host
       - name: Semua tag ada di registry
         env:
           TAGS: ${{ steps.build.outputs.tags }}

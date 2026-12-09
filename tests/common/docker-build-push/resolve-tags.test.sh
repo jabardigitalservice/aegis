@@ -26,5 +26,7 @@ expect_tags "release vX.Y.Z" release v1.2.3 "registry.test/app/web:1.2.3,registr
 expect_fail "release bukan vX.Y.Z" release v1.2
 expect_tags "push branch" push staging "registry.test/app/web:staging-abcdef1,registry.test/app/web:staging-latest"
 expect_tags "branch dengan /" push feat/login "registry.test/app/web:feat-login-abcdef1,registry.test/app/web:feat-login-latest"
+long=$(printf "a%.0s" {1..130}); cut=$(printf "a%.0s" {1..120})
+expect_tags "branch panjang dipotong (tag maks 128 karakter)" push "$long" "registry.test/app/web:$cut-abcdef1,registry.test/app/web:$cut-latest"
 
 exit $fail

@@ -13,5 +13,7 @@ if [ "$EVENT_NAME" = release ]; then
 else
   # Tag Docker hanya boleh berisi [A-Za-z0-9_.-]; karakter lain (mis. "/") jadi "-".
   branch=$(printf '%s' "$REF_NAME" | tr -c 'A-Za-z0-9_.-' '-')
+  # Tag maks 128 karakter: sisakan 8 untuk "-<sha7>".
+  branch=${branch:0:120}
   echo "$IMAGE:$branch-${SHA::7},$IMAGE:$branch-latest"
 fi

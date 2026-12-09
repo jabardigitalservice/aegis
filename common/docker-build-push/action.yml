@@ -22,6 +22,10 @@ inputs:
     description: Path Dockerfile. Kosongkan untuk memakai Dockerfile di dalam context.
     required: false
     default: ''
+  driver-opts:
+    description: Opsi driver buildx, mis. network=host agar buildkit bisa menjangkau registry di localhost.
+    required: false
+    default: ''
 
 outputs:
   tags:
@@ -45,10 +49,9 @@ runs:
         fi
         echo "list=$list" >> "$GITHUB_OUTPUT"
 
-    # network=host agar buildkit bisa menjangkau registry di localhost (dipakai uji CI).
     - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
       with:
-        driver-opts: network=host
+        driver-opts: ${{ inputs.driver-opts }}
 
     - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
       with:
