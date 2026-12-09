@@ -162,6 +162,6 @@ jobs:
 3. Logika shell yang bercabang taruh di script `.sh` di folder action, dengan tes di `tests/<domain>/<nama-action>/` yang dijalankan job uji. Semua file `.sh` dicek shellcheck di CI.
 4. Pin action pihak ketiga (di luar `actions/*`) ke SHA commit, dengan komentar versinya, mis. `pnpm/action-setup@<sha>  # v6.1.1`.
 5. Tambah bagian di README ini: fungsi, tabel input/output, dan contoh pemakaian.
-6. Tambah satu baris di indeks action di `skills/aegis/SKILL.md`, lalu naikkan `version` di `.claude-plugin/plugin.json` agar pemakai plugin mendapat indeks baru.
+6. Tambah action ke indeks di `skills/aegis/SKILL.md` (kapan dipakai, input wajib, hal yang tidak terlihat di `action.yml`), lalu naikkan `version` di `.claude-plugin/plugin.json` agar pemakai plugin mendapat indeks baru.
 
 Setiap PR menjalankan yamllint, actionlint, dan semua job uji.
