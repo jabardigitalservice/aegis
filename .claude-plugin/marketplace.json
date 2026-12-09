@@ -1,0 +1,16 @@
+{
+  "name": "aegis",
+  "owner": {
+    "name": "jabardigitalservice"
+  },
+  "description": "Skill agar AI agent memakai composite action Aegis saat menulis workflow GitHub Actions.",
+  "plugins": [
+    {
+      "name": "aegis",
+      "source": "./",
+      "description": "Memandu AI agent memakai composite action Aegis di workflow GitHub Actions.",
+      "category": "devops",
+      "keywords": ["github-actions", "ci-cd", "docker", "composite-actions"]
+    }
+  ]
+}

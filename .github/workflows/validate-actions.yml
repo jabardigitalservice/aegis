@@ -19,13 +19,15 @@ jobs:
         uses: docker://rhysd/actionlint:1.7.12
         with:
           args: -color
+      - name: shellcheck
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck
 
-  test-setup-node-cache:
+  test-fe-setup-node-cache:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        fixture: [node-npm]
+        fixture: [node-npm, node-pnpm]
     steps:
       - uses: actions/checkout@v7
       - uses: ./fe/setup-node-cache
@@ -37,3 +39,35 @@ jobs:
         run: |
           test "$(node -v)" = "v22.11.0"
           node -e "require('is-number')"
+
+  test-common-docker-build-push:
+    runs-on: ubuntu-latest
+    services:
+      registry:
+        image: registry:3
+        ports:
+          - 5000:5000
+    steps:
+      - uses: actions/checkout@v7
+      - name: Aturan tag
+        run: bash tests/common/docker-build-push/resolve-tags.test.sh
+      - id: build
+        uses: ./common/docker-build-push
+        with:
+          registry: localhost:5000
+          image: aegis/fixture
+          username: ci
+          password: ci
+          context: tests/fixtures/docker
+          # Registry uji ada di localhost runner.
+          driver-opts: network=host
+      - name: Semua tag ada di registry
+        env:
+          TAGS: ${{ steps.build.outputs.tags }}
+        run: |
+          IFS=, read -ra tags <<< "$TAGS"
+          test "${#tags[@]}" -eq 2
+          for tag in "${tags[@]}"; do
+            docker rmi "$tag"
+            docker pull "$tag"
+          done
