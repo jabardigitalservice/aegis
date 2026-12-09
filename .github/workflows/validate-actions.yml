@@ -74,6 +74,32 @@ jobs:
             docker pull "$tag"
           done
 
+  test-common-telegram-notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Format pesan
+        run: bash tests/common/telegram-notify/build-message.test.sh
+      - id: secret
+        name: Cek secret bot
+        env:
+          # Kosong di PR dari fork atau jika secret belum diset.
+          TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then
+            echo "ada=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Secret TELEGRAM_TOKEN tidak tersedia, pengiriman pesan sungguhan dilewati"
+          fi
+      - if: steps.secret.outputs.ada == 'true'
+        uses: ./common/telegram-notify
+        with:
+          token: ${{ secrets.TELEGRAM_TOKEN }}
+          to: ${{ secrets.TELEGRAM_TO }}
+          topic-id: ${{ secrets.TELEGRAM_TOPIC_ID }}
+          # Karakter khusus HTML dan template: pesan harus tetap terkirim dan tampil apa adanya.
+          service: aegis uji CI <a & b> {{x}}
+
   test-deploy-deploy-fe:
     # Hanya di PR: saat PR rilis di-merge ke main, deploy-fe sudah menunjuk tag vX.Y.Z yang baru sedang dibuat workflow release-please.
     if: github.event_name == 'pull_request'

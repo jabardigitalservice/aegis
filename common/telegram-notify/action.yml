@@ -1,0 +1,55 @@
+name: Telegram notify
+description: Mengirim notifikasi deploy format JSA (environment, actor, nama service, link commit) ke chat atau topik Telegram.
+
+inputs:
+  token:
+    description: Token bot Telegram.
+    required: true
+  to:
+    description: Chat ID tujuan.
+    required: true
+  topic-id:
+    description: ID topik (message_thread_id) di grup forum. Kosongkan untuk chat biasa.
+    required: false
+    default: ''
+  service:
+    description: Nama service yang di-deploy, mis. REALTIME services.
+    required: true
+  environment:
+    description: Environment di pesan. Kosongkan untuk production saat release, atau nama branch saat push.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - id: message
+      shell: bash
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+        REF_NAME: ${{ github.ref_name }}
+        ACTOR: ${{ github.actor }}
+        REPOSITORY: ${{ github.repository }}
+        SHA: ${{ github.sha }}
+        SERVICE: ${{ inputs.service }}
+        ENVIRONMENT: ${{ inputs.environment }}
+        TOKEN: ${{ inputs.token }}
+      run: |
+        # Token bisa datang dari selain secrets.* (mis. output step lain), jadi di-mask eksplisit.
+        echo "::add-mask::$TOKEN"
+        # Delimiter acak: nilai input yang berisi baris delimiter tidak bisa menyisipkan output lain.
+        delimiter="AEGIS_$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')"
+        {
+          echo "text<<$delimiter"
+          bash "$GITHUB_ACTION_PATH/build-message.sh"
+          echo "$delimiter"
+        } >> "$GITHUB_OUTPUT"
+
+    # Gagal (exit 1) jika Telegram menolak, mis. token atau chat ID salah.
+    - uses: appleboy/telegram-action@68ac04bda0e0f4755e24649161566b4b6732cc83  # v1.1.2
+      with:
+        token: ${{ inputs.token }}
+        to: ${{ inputs.to }}
+        message_thread_id: ${{ inputs.topic-id }}
+        format: html
+        message: ${{ steps.message.outputs.text }}

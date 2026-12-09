@@ -73,6 +73,7 @@ Di Claude Code, isi plugin diambil dari tag `v1`, bukan dari `main`. Skill dan a
 | --- | --- |
 | [`fe/setup-node-cache`](#fesetup-node-cache) | Menyiapkan Node.js, cache dependency, dan install dari lockfile |
 | [`common/docker-build-push`](#commondocker-build-push) | Build image Docker dengan cache layer, lalu push semua tag ke registry |
+| [`common/telegram-notify`](#commontelegram-notify) | Mengirim notifikasi deploy format JSA ke Telegram |
 | [`deploy/deploy-fe`](#deploydeploy-fe) | Setup Node, build frontend, lalu build dan push image dalam satu step |
 
 ### fe/setup-node-cache
@@ -156,6 +157,36 @@ jobs:
           image: <proyek>/<image>
           username: ${{ secrets.HARBOR_USERNAME }}
           password: ${{ secrets.HARBOR_PASSWORD }}
+```
+
+### common/telegram-notify
+
+Mengirim notifikasi deploy ke chat atau topik Telegram lewat [`appleboy/telegram-action`](https://github.com/appleboy/telegram-action), dengan format HTML tetap:
+
+```
+Update to <environment>!!!
+<actor> has updated <service>.
+
+See update: https://github.com/<repo>/commit/<sha 7 karakter>
+```
+
+Environment default-nya `production` saat release dan nama branch saat push. Environment, actor, dan nama service di-escape untuk HTML. Step gagal jika Telegram menolak pesan (mis. token atau chat ID salah). Action ini berjalan sebagai container Docker, jadi butuh runner Linux yang punya Docker.
+
+| Input | Default | Keterangan |
+| --- | --- | --- |
+| `token` | wajib | Token bot Telegram |
+| `to` | wajib | Chat ID tujuan |
+| `service` | wajib | Nama service di pesan, mis. `REALTIME services` |
+| `topic-id` | `''` | ID topik (`message_thread_id`) di grup forum |
+| `environment` | `''` | Environment di pesan; kosong berarti `production` saat release atau nama branch saat push |
+
+```yaml
+- uses: jabardigitalservice/aegis/common/telegram-notify@v1
+  with:
+    token: ${{ secrets.TELEGRAM_TOKEN }}
+    to: ${{ secrets.TELEGRAM_TO }}
+    topic-id: ${{ secrets.TELEGRAM_TOPIC_ID }}
+    service: REALTIME services
 ```
 
 ### deploy/deploy-fe
