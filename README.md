@@ -18,11 +18,13 @@ Panggil action dengan path foldernya dan tag versi major:
 
 Repo ini juga berisi skill `aegis` (`skills/aegis/SKILL.md`) supaya AI agent di repo lain memakai action Aegis saat menulis workflow, alih-alih menulis ulang langkahnya. Repo ini private, jadi setiap cara di bawah butuh akses git (SSH atau `gh auth login`) ke `jabardigitalservice/aegis`.
 
-**Claude Code**, per orang:
+**Claude Code**, per orang (Claude Code 2.1.275 ke atas):
 
 ```
 /plugin install aegis --marketplace jabardigitalservice/aegis
 ```
+
+Versi lebih lama: `claude plugin marketplace add jabardigitalservice/aegis`, lalu `claude plugin install aegis@aegis`.
 
 **Claude Code**, untuk semua anggota tim di sebuah repo: tambahkan ke `.claude/settings.json` repo itu, lalu commit.
 
@@ -61,7 +63,7 @@ gemini skills install https://github.com/jabardigitalservice/aegis.git --path sk
 npx skills@latest add jabardigitalservice/aegis -a <agent>
 ```
 
-Plugin (Claude Code, Codex, Copilot) ter-update sendiri; cara lain perlu dijalankan ulang untuk update.
+Update di Claude Code: `claude plugin update aegis@aegis`. Di agent lain, jalankan ulang perintah pasangnya.
 
 ## Daftar action
 
@@ -160,6 +162,6 @@ jobs:
 3. Logika shell yang bercabang taruh di script `.sh` di folder action, dengan tes di `tests/<domain>/<nama-action>/` yang dijalankan job uji. Semua file `.sh` dicek shellcheck di CI.
 4. Pin action pihak ketiga (di luar `actions/*`) ke SHA commit, dengan komentar versinya, mis. `pnpm/action-setup@<sha>  # v6.1.1`.
 5. Tambah bagian di README ini: fungsi, tabel input/output, dan contoh pemakaian.
-6. Tambah satu baris di indeks action di `skills/aegis/SKILL.md`.
+6. Tambah satu baris di indeks action di `skills/aegis/SKILL.md`, lalu naikkan `version` di `.claude-plugin/plugin.json` agar pemakai plugin mendapat indeks baru.
 
 Setiap PR menjalankan yamllint, actionlint, dan semua job uji.
