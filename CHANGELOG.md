@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.0](https://github.com/jabardigitalservice/aegis/compare/v1.1.0...v1.2.0) (2026-12-09)
+
+
+### Features
+
+* action common/telegram-notify untuk notifikasi deploy format JSA ([f44a643](https://github.com/jabardigitalservice/aegis/commit/f44a643b62ebdc7f4ba8d6542739170a2f64aa55dbc9513c7516401062d045f2))
+* action common/telegram-notify untuk notifikasi deploy format JSA ([9a6efed](https://github.com/jabardigitalservice/aegis/commit/9a6efed0b5701deed63e5f1dd4362377f6ab233b6f7dd585fced5c8d25c70d3b))
+
 ## [1.1.0](https://github.com/jabardigitalservice/aegis/compare/v1.0.0...v1.1.0) (2026-12-09)
 
 
