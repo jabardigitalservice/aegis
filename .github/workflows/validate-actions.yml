@@ -1,0 +1,39 @@
+name: validate-actions
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: yamllint
+        run: pipx run yamllint --strict .
+      - name: actionlint
+        uses: docker://rhysd/actionlint:1.7.12
+        with:
+          args: -color
+
+  test-setup-node-cache:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        fixture: [node-npm]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./fe/setup-node-cache
+        with:
+          node-version: 22.11.0
+          working-directory: tests/fixtures/${{ matrix.fixture }}
+      - name: Node sesuai input dan dependency ter-install
+        working-directory: tests/fixtures/${{ matrix.fixture }}
+        run: |
+          test "$(node -v)" = "v22.11.0"
+          node -e "require('is-number')"
