@@ -48,6 +48,14 @@ Pakai saat build image dari Dockerfile lalu push ke registry.
 - Tag dari event: release `vX.Y.Z` → `X.Y.Z` dan `latest`; push branch dan event lain → `<branch>-<sha7>` dan `<branch>-latest`.
 - Build aplikasi (mis. `flutter build web`) dijalankan sebagai step sebelum action ini.
 
+### `common/telegram-notify`
+
+Pakai saat workflow mengirim notifikasi deploy ke Telegram, biasanya sebagai step terakhir setelah deploy berhasil.
+
+- Input wajib: `token`, `to` (chat ID), `service` (nama service di pesan). Opsional: `topic-id` (grup forum), `environment` (default `production` saat release, nama branch saat push).
+- Teks pesan berformat JSA tetap (environment, actor, service, link commit); tidak ada input untuk mengganti teksnya.
+- Butuh runner Linux dengan Docker.
+
 ### `deploy/deploy-fe`
 
 Pakai saat proyek frontend Node (npm atau pnpm) di-build lalu dikemas ke image dan di-push, sebagai satu step pengganti `fe/setup-node-cache` + step build + `common/docker-build-push`. Pakai kedua action itu terpisah jika perlu step lain (lint, tes) setelah install.
