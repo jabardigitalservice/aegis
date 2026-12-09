@@ -7,7 +7,7 @@
   "plugins": [
     {
       "name": "aegis",
-      "source": "./",
+      "source": { "source": "github", "repo": "jabardigitalservice/aegis", "ref": "v1" },
       "description": "Memandu AI agent memakai composite action Aegis di workflow GitHub Actions.",
       "category": "devops",
       "keywords": ["github-actions", "ci-cd", "docker", "composite-actions"]

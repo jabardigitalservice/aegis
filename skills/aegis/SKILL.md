@@ -10,11 +10,24 @@ Setiap langkah workflow yang tercakup indeks di bawah dipanggil lewat action Aeg
 ## Langkah
 
 1. **Cocokkan.** Petakan setiap langkah workflow yang dibutuhkan ke indeks action. Langkah yang tidak cocok dengan action mana pun ditulis sebagai step biasa. Selesai ketika setiap langkah sudah punya pasangan action atau dinyatakan step biasa.
-2. **Tulis step-nya.** `uses: jabardigitalservice/aegis/<domain>/<action>@v1`, isi setiap input wajib dari indeks, dan ambil kredensial dari `secrets.*`. Trigger, `concurrency`, `environment`, dan `permissions` ditulis di workflow, karena composite action tidak bisa mengaturnya. Selesai ketika setiap input wajib di indeks terisi.
-3. **Input opsional.** Butuh input di luar indeks (path Dockerfile, versi Node, dll.)? Baca `action.yml` action itu, sumber kebenaran semua input:
+2. **Pilih versi.** Satu bentuk versi untuk semua action Aegis di workflow:
 
-   - Skill ini terpasang sebagai plugin: `../../<domain>/<action>/action.yml` relatif terhadap folder skill ini.
-   - Selain itu: `gh api 'repos/jabardigitalservice/aegis/contents/<domain>/<action>/action.yml?ref=v1' --jq .content | base64 -d`
+   - `@v1`: default. Selalu menunjuk rilis `v1.x.y` terbaru.
+   - `@vX.Y.Z`, tag penuh rilis terakhir: bila user butuh build yang tidak berubah (mis. workflow production) atau meminta pin versi. Tag penuh Aegis tetap di commit rilisnya; yang bergeser hanya tag major `v1`.
+   - `@<sha>  # vX.Y.Z`: bila user atau kebijakan repo pemakai mewajibkan pin SHA.
+
+   Dua bentuk terakhir butuh tag dan SHA commit rilis terakhir. Ambil dari baris output perintah ini (kolom 1 SHA, kolom 2 tag; pre-release disaring):
+
+   ```bash
+   git ls-remote --tags --refs --sort=-version:refname git@github.com:jabardigitalservice/aegis.git 'refs/tags/v*.*.*' | grep -E 'refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$' | head -1
+   ```
+
+   Jika gagal (mis. tanpa kunci SSH), pakai `gh`: tag dari `gh api repos/jabardigitalservice/aegis/releases/latest --jq .tag_name`, lalu SHA dari `gh api repos/jabardigitalservice/aegis/commits/<tag> --jq .sha`. Jika keduanya gagal, pakai `@v1` dan sebutkan bahwa versi penuh belum dicek. Selesai ketika bentuk versi sesuai kebutuhan user (pin diminta → tag penuh atau SHA) dan dipakai sama di setiap `uses` Aegis.
+3. **Tulis step-nya.** `uses: jabardigitalservice/aegis/<domain>/<action>@<versi>`, isi setiap input wajib dari indeks, dan ambil kredensial dari `secrets.*`. Trigger, `concurrency`, `environment`, dan `permissions` ditulis di workflow, karena composite action tidak bisa mengaturnya. Selesai ketika setiap input wajib di indeks terisi.
+4. **Input opsional.** Butuh input di luar indeks (path Dockerfile, versi Node, dll.)? Baca `action.yml` action itu, sumber kebenaran semua input:
+
+   - Skill ini terpasang sebagai plugin: `../../<domain>/<action>/action.yml` relatif terhadap folder skill ini. Isinya rilis `v1` saat plugin terakhir dipasang atau di-update.
+   - Selain itu: `gh api 'repos/jabardigitalservice/aegis/contents/<domain>/<action>/action.yml?ref=<ref>' --jq .content | base64 -d`, dengan `<ref>` berupa `v1`, tag penuh, atau SHA yang dipilih di langkah 2 (tanpa komentar versi).
 
    Jika tidak bisa dibaca, pakai hanya input yang ada di indeks dan sebutkan bahwa input lain belum dicek.
 

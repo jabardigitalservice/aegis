@@ -65,6 +65,8 @@ npx skills@latest add jabardigitalservice/aegis -a <agent>
 
 Update di Claude Code: `claude plugin update aegis@aegis`. Di agent lain, jalankan ulang perintah pasangnya.
 
+Di Claude Code, isi plugin diambil dari tag `v1`, bukan dari `main`. Skill dan action selalu satu versi, dan entri indeks untuk action baru sampai ke pemakai pada rilis berikutnya. Agent lain membaca branch default, jadi skill-nya bisa menyebut action yang belum dirilis.
+
 ## Daftar action
 
 | Action | Fungsi |
