@@ -73,3 +73,42 @@ jobs:
             docker rmi "$tag"
             docker pull "$tag"
           done
+
+  test-deploy-deploy-fe:
+    # Hanya di PR: saat PR rilis di-merge ke main, deploy-fe sudah menunjuk tag vX.Y.Z yang baru sedang dibuat workflow release-please.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    services:
+      registry:
+        image: registry:3
+        ports:
+          - 5000:5000
+    steps:
+      - uses: actions/checkout@v7
+      - id: deploy
+        uses: ./deploy/deploy-fe
+        env:
+          # Env build dari step pemanggil harus sampai ke script build.
+          APP_MESSAGE: halo-aegis
+        with:
+          registry: localhost:5000
+          image: aegis/deploy-fe
+          username: ci
+          password: ci
+          node-version: 22.11.0
+          working-directory: tests/fixtures/fe-app
+          # Registry uji ada di localhost runner.
+          driver-opts: network=host
+      - name: Semua tag ada di registry dan berisi hasil build
+        env:
+          TAGS: ${{ steps.deploy.outputs.tags }}
+          CACHE_HIT: ${{ steps.deploy.outputs.cache-hit }}
+        run: |
+          test -n "$CACHE_HIT"
+          IFS=, read -ra tags <<< "$TAGS"
+          test "${#tags[@]}" -eq 2
+          for tag in "${tags[@]}"; do
+            docker rmi "$tag"
+            docker pull "$tag"
+            docker run --rm "$tag" cat /site/index.html | grep -q halo-aegis
+          done

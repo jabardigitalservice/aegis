@@ -1,0 +1,83 @@
+name: Deploy FE
+description: Menyiapkan Node dan dependency, menjalankan script build frontend, lalu membangun dan mem-push image yang berisi hasil build.
+
+inputs:
+  registry:
+    description: Host registry, mis. harbor.digitalservice.id.
+    required: true
+  image:
+    description: Nama image tanpa host registry, mis. proyek/app.
+    required: true
+  username:
+    description: Username registry.
+    required: true
+  password:
+    description: Password atau token registry.
+    required: true
+  node-version:
+    description: Versi Node.js, mis. 22, 22.11.0, atau lts/*.
+    required: false
+    default: lts/*
+  working-directory:
+    description: Folder proyek yang berisi package.json dan lockfile.
+    required: false
+    default: .
+  build-script:
+    description: Nama script di package.json yang menghasilkan build.
+    required: false
+    default: build
+  context:
+    description: Build context Docker. Kosongkan untuk memakai working-directory.
+    required: false
+    default: ''
+  file:
+    description: Path Dockerfile. Kosongkan untuk memakai Dockerfile di dalam context.
+    required: false
+    default: ''
+  driver-opts:
+    description: Opsi driver buildx, mis. network=host agar buildkit bisa menjangkau registry di localhost.
+    required: false
+    default: ''
+
+outputs:
+  tags:
+    description: Daftar tag yang di-push, dipisah koma.
+    value: ${{ steps.image.outputs.tags }}
+  cache-hit:
+    description: true jika cache dependency ditemukan.
+    value: ${{ steps.node.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    # Path lokal (./fe/...) di composite action menunjuk ke repo pemakai, jadi action Aegis dipanggil lewat tag.
+    # Versinya dinaikkan PR rilis (release-please) agar sama dengan versi deploy-fe.
+    - id: node
+      uses: jabardigitalservice/aegis/fe/setup-node-cache@v1.0.0  # x-release-please-version
+      with:
+        node-version: ${{ inputs.node-version }}
+        working-directory: ${{ inputs.working-directory }}
+
+    - name: Build
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        SCRIPT: ${{ inputs.build-script }}
+      # fe/setup-node-cache sudah memastikan salah satu lockfile ada.
+      run: |
+        if [ -f pnpm-lock.yaml ]; then
+          pnpm run "$SCRIPT"
+        else
+          npm run "$SCRIPT"
+        fi
+
+    - id: image
+      uses: jabardigitalservice/aegis/common/docker-build-push@v1.0.0  # x-release-please-version
+      with:
+        registry: ${{ inputs.registry }}
+        image: ${{ inputs.image }}
+        username: ${{ inputs.username }}
+        password: ${{ inputs.password }}
+        context: ${{ inputs.context || inputs.working-directory }}
+        file: ${{ inputs.file }}
+        driver-opts: ${{ inputs.driver-opts }}
