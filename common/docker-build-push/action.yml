@@ -1,0 +1,77 @@
+name: Docker build & push
+description: Membangun image Docker dengan cache layer di registry, lalu mem-push semua tag yang diturunkan dari event (release vX.Y.Z atau push branch).
+
+inputs:
+  registry:
+    description: Host registry, mis. harbor.digitalservice.id.
+    required: true
+  image:
+    description: Nama image lengkap termasuk registry, mis. harbor.digitalservice.id/proyek/app.
+    required: true
+  username:
+    description: Username registry.
+    required: true
+  password:
+    description: Password atau token registry.
+    required: true
+  context:
+    description: Build context.
+    required: false
+    default: .
+  file:
+    description: Path Dockerfile. Kosongkan untuk memakai Dockerfile di dalam context.
+    required: false
+    default: ''
+
+outputs:
+  tags:
+    description: Daftar tag yang di-push, dipisah koma.
+    value: ${{ steps.tags.outputs.list }}
+
+runs:
+  using: composite
+  steps:
+    - id: tags
+      shell: bash
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+        REF_NAME: ${{ github.ref_name }}
+        SHA: ${{ github.sha }}
+        IMAGE: ${{ inputs.image }}
+      run: |
+        if ! list=$(bash "$GITHUB_ACTION_PATH/resolve-tags.sh"); then
+          echo "$list"
+          exit 1
+        fi
+        echo "list=$list" >> "$GITHUB_OUTPUT"
+
+    # network=host agar buildkit bisa menjangkau registry di localhost (dipakai uji CI).
+    - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+      with:
+        driver-opts: network=host
+
+    - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
+      with:
+        registry: ${{ inputs.registry }}
+        username: ${{ inputs.username }}
+        password: ${{ inputs.password }}
+
+    # Image di-load ke Docker lokal dulu, bukan langsung di-push, supaya bisa dicek sebelum push.
+    - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+      with:
+        context: ${{ inputs.context }}
+        file: ${{ inputs.file }}
+        pull: true
+        load: true
+        tags: ${{ steps.tags.outputs.list }}
+        cache-from: type=registry,ref=${{ inputs.image }}:buildcache
+        cache-to: type=registry,ref=${{ inputs.image }}:buildcache,mode=max
+
+    - shell: bash
+      env:
+        TAGS: ${{ steps.tags.outputs.list }}
+      run: |
+        IFS=, read -ra tags <<< "$TAGS"
+        for tag in "${tags[@]}"; do
+          docker push "$tag"
+        done

@@ -19,6 +19,7 @@ Panggil action dengan path foldernya dan tag versi major:
 | Action | Fungsi |
 | --- | --- |
 | [`fe/setup-node-cache`](#fesetup-node-cache) | Menyiapkan Node.js, cache dependency, dan install dari lockfile |
+| [`common/docker-build-push`](#commondocker-build-push) | Build image Docker dengan cache layer, lalu push semua tag ke registry |
 
 ### fe/setup-node-cache
 
@@ -42,6 +43,64 @@ steps:
     with:
       node-version: 22
   - run: npm test
+```
+
+### common/docker-build-push
+
+Membangun image dari Dockerfile, menyimpan cache layer di registry (`<image>:buildcache`), lalu mem-push semua tag. Base image selalu di-pull ulang. Image di-load ke Docker lokal dulu baru di-push, jadi jika build gagal tidak ada tag yang ter-push. Bisa dipakai di runner self-hosted yang punya Docker.
+
+Tag ditentukan dari event:
+
+| Event | Tag |
+| --- | --- |
+| Release `vX.Y.Z` | `X.Y.Z` dan `latest` |
+| Release dengan tag di luar format `vX.Y.Z` | job gagal |
+| Push branch (dan event lain) | `<branch>-<sha 7 karakter>` dan `<branch>-latest`; karakter di luar `A-Za-z0-9_.-` di nama branch diganti `-` |
+
+| Input | Default | Keterangan |
+| --- | --- | --- |
+| `registry` | wajib | Host registry, mis. `harbor.digitalservice.id` |
+| `image` | wajib | Nama image lengkap termasuk registry |
+| `username` | wajib | Username registry |
+| `password` | wajib | Password atau token registry |
+| `context` | `.` | Build context |
+| `file` | `''` | Path Dockerfile; kosong berarti `Dockerfile` di dalam context |
+
+| Output | Keterangan |
+| --- | --- |
+| `tags` | Daftar tag yang di-push, dipisah koma |
+
+Contoh workflow: staging di-build saat push ke branch `staging`, production saat release dipublikasikan.
+
+```yaml
+name: Build & push image
+
+on:
+  push:
+    branches: [staging]
+  release:
+    types: [published]
+
+concurrency:
+  group: build-push-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-push:
+    runs-on: self-hosted
+    environment: ${{ github.event_name == 'release' && 'production' || 'staging' }}
+    steps:
+      - uses: actions/checkout@v7
+      # Build aplikasi (mis. Flutter web) di sini, sebelum image dibangun.
+      - uses: jabardigitalservice/aegis/common/docker-build-push@v1
+        with:
+          registry: harbor.digitalservice.id
+          image: harbor.digitalservice.id/<proyek>/<image>
+          username: ${{ secrets.HARBOR_USERNAME }}
+          password: ${{ secrets.HARBOR_PASSWORD }}
 ```
 
 ## Menambah action baru
