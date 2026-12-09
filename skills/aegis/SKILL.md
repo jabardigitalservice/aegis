@@ -34,3 +34,11 @@ Pakai saat build image dari Dockerfile lalu push ke registry.
 - Input wajib: `registry` (host, mis. `harbor.digitalservice.id`), `image` (tanpa host, mis. `proyek/app`), `username`, `password`.
 - Tag dari event: release `vX.Y.Z` → `X.Y.Z` dan `latest`; push branch dan event lain → `<branch>-<sha7>` dan `<branch>-latest`.
 - Build aplikasi (mis. `flutter build web`) dijalankan sebagai step sebelum action ini.
+
+### `deploy/deploy-fe`
+
+Pakai saat proyek frontend Node (npm atau pnpm) di-build lalu dikemas ke image dan di-push, sebagai satu step pengganti `fe/setup-node-cache` + step build + `common/docker-build-push`. Pakai kedua action itu terpisah jika perlu step lain (lint, tes) setelah install.
+
+- Input wajib: `registry` (host), `image` (tanpa host, mis. `proyek/app`), `username`, `password`. Opsional: `build-script` (default `build`), `working-directory` (default `.`, juga jadi build context Docker).
+- Env build (mis. `VITE_API_URL`) diberikan lewat `env:` pada step ini.
+- Dockerfile proyek menyalin hasil build (mis. `dist/`) ke image. Tag sama dengan `common/docker-build-push`.
