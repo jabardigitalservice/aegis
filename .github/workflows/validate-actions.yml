@@ -21,6 +21,8 @@ jobs:
           args: -color
       - name: shellcheck
         run: git ls-files -z '*.sh' | xargs -0 shellcheck
+      - name: Tes tag major saat rilis
+        run: bash tests/release/major-tag.test.sh
 
   test-fe-setup-node-cache:
     runs-on: ubuntu-latest

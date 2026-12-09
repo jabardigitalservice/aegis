@@ -162,6 +162,18 @@ jobs:
 3. Logika shell yang bercabang taruh di script `.sh` di folder action, dengan tes di `tests/<domain>/<nama-action>/` yang dijalankan job uji. Semua file `.sh` dicek shellcheck di CI.
 4. Pin action pihak ketiga (di luar `actions/*`) ke SHA commit, dengan komentar versinya, mis. `pnpm/action-setup@<sha>  # v6.1.1`.
 5. Tambah bagian di README ini: fungsi, tabel input/output, dan contoh pemakaian.
-6. Tambah action ke indeks di `skills/aegis/SKILL.md` (kapan dipakai, input wajib, hal yang tidak terlihat di `action.yml`), lalu naikkan `version` di `.claude-plugin/plugin.json` agar pemakai plugin mendapat indeks baru.
+6. Tambah action ke indeks di `skills/aegis/SKILL.md` (kapan dipakai, input wajib, hal yang tidak terlihat di `action.yml`), `version` di `.claude-plugin/plugin.json` naik otomatis saat rilis, sehingga pemakai plugin mendapat indeks baru.
 
 Setiap PR menjalankan yamllint, actionlint, dan semua job uji.
+
+## Rilis
+
+Rilis diatur [release-please](https://github.com/googleapis/release-please) lewat workflow `.github/workflows/release-please.yml`:
+
+1. Tulis commit (atau judul PR, jika squash merge) ke `main` dengan format [Conventional Commits](https://www.conventionalcommits.org/): `fix:` menaikkan patch, `feat:` menaikkan minor, `feat!:` atau footer `BREAKING CHANGE:` menaikkan major.
+2. Setiap push ke `main`, release-please membuka atau memperbarui PR rilis berisi versi berikutnya, `CHANGELOG.md`, dan `version` di `.claude-plugin/plugin.json`.
+3. Merge PR rilis: tag `vX.Y.Z` dan GitHub Release dibuat, lalu tag major `vX` dipindah ke commit yang sama. Pemakai `@vX` langsung mendapat rilis ini.
+
+Rilis pertama adalah `v1.0.0`. Tag pre-release (mis. `v1.3.0-rc.1`) dan tag di luar format `vX.Y.Z` tidak memindahkan tag major. Buat rilis lewat PR rilis; release yang dibuat manual dari halaman Releases tidak memindahkan tag major.
+
+Persiapan sekali di repo: aktifkan **Allow GitHub Actions to create and approve pull requests** di Settings → Actions → General, agar release-please bisa membuka PR rilis.
