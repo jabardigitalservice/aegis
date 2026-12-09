@@ -20,7 +20,7 @@ jobs:
         with:
           args: -color
 
-  test-setup-node-cache:
+  test-fe-setup-node-cache:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
