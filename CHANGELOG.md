@@ -1,0 +1,25 @@
+# Changelog
+
+## 1.0.0 (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* input image common/docker-build-push tanpa host registry
+
+### Features
+
+* action common/docker-build-push ([884f18e](https://github.com/jabardigitalservice/aegis/commit/884f18ea911030182eba03ccc5a7c2137a0c0cd074b0dbc90cce7d1054f967e8))
+* action fe/setup-node-cache untuk npm dan pnpm ([2b03ba5](https://github.com/jabardigitalservice/aegis/commit/2b03ba568d3746a86ca744cc08ed2d30f1f19cb45a873230f8a35320786cfda0))
+* aturan tag image untuk common/docker-build-push ([922075e](https://github.com/jabardigitalservice/aegis/commit/922075ee3fe5b8627d14348e167ef9d14632b94e1f78a8a9da11a135ce5aa48e))
+* input image common/docker-build-push tanpa host registry ([95b25af](https://github.com/jabardigitalservice/aegis/commit/95b25af52fb322b44c69ce21d9a83347d1cb1a238195e67279a2a708b83abe58))
+* rilis otomatis dengan release-please dan tag major ([bc0af91](https://github.com/jabardigitalservice/aegis/commit/bc0af916f347698c06117771798f55d734bd5d0f4bef1415d1032d093247bec7))
+* rilis otomatis dengan release-please dan tag major ([46a7d5d](https://github.com/jabardigitalservice/aegis/commit/46a7d5dec28fb13e8a9acd8bcd257ef2de256f919ccdea2b1df563ceb0f3ad25))
+* skill aegis untuk AI agent di repo lain ([f94b99c](https://github.com/jabardigitalservice/aegis/commit/f94b99c7a2edaa205255679a028b5789edd049e1f9b2e3ae3289e80c7d88ce5b))
+
+
+### Bug Fixes
+
+* input wajib langsung di indeks skill aegis ([bae4ecc](https://github.com/jabardigitalservice/aegis/commit/bae4ecc61c930254d668f156431f1afadb3f18dc2690eda6b3093e42313c06a5))
+* tindak lanjut review common/docker-build-push ([32daa79](https://github.com/jabardigitalservice/aegis/commit/32daa79c8803a259500f5307b72774ebd242c81897fc843fa9de90ae4666d49a))
+* tindak lanjut review skill aegis ([28fe217](https://github.com/jabardigitalservice/aegis/commit/28fe217d0577612de63f2c688274006e7d9131507174c20d59f85fce1c67e507))
