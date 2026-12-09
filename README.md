@@ -48,6 +48,7 @@ steps:
 
 1. Buat folder `<domain>/<nama-action>/` berisi `action.yml` dengan `name`, `description`, serta deskripsi tiap input dan output.
 2. Tambah job uji `test-<domain>-<nama-action>` di `.github/workflows/validate-actions.yml` yang menjalankan action itu terhadap proyek contoh di `tests/fixtures/`.
-3. Pin action pihak ketiga (di luar `actions/*`) ke SHA commit, dengan komentar versinya, mis. `pnpm/action-setup@<sha>  # v6.1.1`. 4. Tambah bagian di README ini: fungsi, tabel input/output, dan contoh pemakaian.
+3. Pin action pihak ketiga (di luar `actions/*`) ke SHA commit, dengan komentar versinya, mis. `pnpm/action-setup@<sha>  # v6.1.1`.
+4. Tambah bagian di README ini: fungsi, tabel input/output, dan contoh pemakaian.
 
 Setiap PR menjalankan yamllint, actionlint, dan semua job uji.
