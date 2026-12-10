@@ -1,5 +1,5 @@
 name: Deploy FE
-description: Menyiapkan Node dan dependency, menjalankan script build frontend, lalu membangun dan mem-push image yang berisi hasil build.
+description: Menyiapkan Node dan dependency, menjalankan script build frontend, lalu membangun dan mem-push image yang berisi hasil build, dan bila diminta mengirim notifikasi deploy ke Telegram.
 
 inputs:
   registry:
@@ -38,6 +38,22 @@ inputs:
     description: Opsi driver buildx, mis. network=host agar buildkit bisa menjangkau registry di localhost.
     required: false
     default: ''
+  telegram-token:
+    description: Token bot Telegram. Kosongkan untuk melewati notifikasi deploy.
+    required: false
+    default: ''
+  telegram-to:
+    description: Chat ID Telegram tujuan notifikasi.
+    required: false
+    default: ''
+  telegram-topic-id:
+    description: ID topik (message_thread_id) di grup forum Telegram. Kosongkan untuk chat biasa.
+    required: false
+    default: ''
+  telegram-service:
+    description: Nama service di notifikasi. Kosongkan untuk memakai nama repo.
+    required: false
+    default: ''
 
 outputs:
   tags:
@@ -50,6 +66,13 @@ outputs:
 runs:
   using: composite
   steps:
+    # Dicek sebelum build: tanpa ini, salah konfigurasi baru gagal setelah image ter-push.
+    - if: inputs.telegram-token != '' && inputs.telegram-to == ''
+      shell: bash
+      run: |
+        echo "::error::telegram-to wajib diisi bila telegram-token diisi."
+        exit 1
+
     # Path lokal (./fe/...) di composite action menunjuk ke repo pemakai, jadi action Aegis dipanggil lewat tag.
     # Versinya dinaikkan PR rilis (release-please) agar sama dengan versi deploy-fe.
     - id: node
@@ -81,3 +104,12 @@ runs:
         context: ${{ inputs.context || inputs.working-directory }}
         file: ${{ inputs.file }}
         driver-opts: ${{ inputs.driver-opts }}
+
+    # Default if: success(), jadi notifikasi hanya terkirim setelah push image berhasil.
+    - if: inputs.telegram-token != ''
+      uses: jabardigitalservice/aegis/common/telegram-notify@v1.2.1  # x-release-please-version
+      with:
+        token: ${{ inputs.telegram-token }}
+        to: ${{ inputs.telegram-to }}
+        topic-id: ${{ inputs.telegram-topic-id }}
+        service: ${{ inputs.telegram-service || github.event.repository.name }}
