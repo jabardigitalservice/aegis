@@ -53,7 +53,7 @@ runs:
     # Path lokal (./fe/...) di composite action menunjuk ke repo pemakai, jadi action Aegis dipanggil lewat tag.
     # Versinya dinaikkan PR rilis (release-please) agar sama dengan versi deploy-fe.
     - id: node
-      uses: jabardigitalservice/aegis/fe/setup-node-cache@v1.2.0  # x-release-please-version
+      uses: jabardigitalservice/aegis/fe/setup-node-cache@v1.2.1  # x-release-please-version
       with:
         node-version: ${{ inputs.node-version }}
         working-directory: ${{ inputs.working-directory }}
@@ -72,7 +72,7 @@ runs:
         fi
 
     - id: image
-      uses: jabardigitalservice/aegis/common/docker-build-push@v1.2.0  # x-release-please-version
+      uses: jabardigitalservice/aegis/common/docker-build-push@v1.2.1  # x-release-please-version
       with:
         registry: ${{ inputs.registry }}
         image: ${{ inputs.image }}
