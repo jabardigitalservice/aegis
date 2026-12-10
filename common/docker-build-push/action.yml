@@ -3,7 +3,7 @@ description: Membangun image Docker dengan cache layer di registry, lalu mem-pus
 
 inputs:
   registry:
-    description: Host registry, mis. harbor.digitalservice.id.
+    description: Host registry, mis. registry.example.com.
     required: true
   image:
     description: Nama image tanpa host registry, mis. proyek/app.

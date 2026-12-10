@@ -3,7 +3,7 @@ description: Menyiapkan Node dan dependency, menjalankan script build frontend, 
 
 inputs:
   registry:
-    description: Host registry, mis. harbor.digitalservice.id.
+    description: Host registry, mis. registry.example.com.
     required: true
   image:
     description: Nama image tanpa host registry, mis. proyek/app.

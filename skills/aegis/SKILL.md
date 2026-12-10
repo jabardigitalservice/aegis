@@ -44,7 +44,7 @@ Pakai saat proyek Node (npm atau pnpm) perlu Node.js dan install dependency deng
 
 Pakai saat build image dari Dockerfile lalu push ke registry.
 
-- Input wajib: `registry` (host, mis. `harbor.digitalservice.id`), `image` (tanpa host, mis. `proyek/app`), `username`, `password`.
+- Input wajib: `registry` (host, mis. `registry.example.com`), `image` (tanpa host, mis. `proyek/app`), `username`, `password`.
 - Tag dari event: release `vX.Y.Z` → `X.Y.Z` dan `latest`; push branch dan event lain → `<branch>-<sha7>` dan `<branch>-latest`.
 - Build aplikasi (mis. `flutter build web`) dijalankan sebagai step sebelum action ini.
 
