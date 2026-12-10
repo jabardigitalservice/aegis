@@ -74,7 +74,7 @@ Di Claude Code, isi plugin diambil dari tag `v1`, bukan dari `main`. Skill dan a
 | [`fe/setup-node-cache`](#fesetup-node-cache) | Menyiapkan Node.js, cache dependency, dan install dari lockfile |
 | [`common/docker-build-push`](#commondocker-build-push) | Build image Docker dengan cache layer, lalu push semua tag ke registry |
 | [`common/telegram-notify`](#commontelegram-notify) | Mengirim notifikasi deploy format JSA ke Telegram |
-| [`deploy/deploy-fe`](#deploydeploy-fe) | Setup Node, build frontend, lalu build dan push image dalam satu step |
+| [`deploy/deploy-fe`](#deploydeploy-fe) | Setup Node, build frontend, build dan push image, lalu notifikasi Telegram (opsional) dalam satu step |
 
 ### fe/setup-node-cache
 
@@ -193,7 +193,9 @@ Environment default-nya `production` saat release dan nama branch saat push. Env
 
 Gabungan `fe/setup-node-cache` dan `common/docker-build-push` dalam satu step: menyiapkan Node dan dependency, menjalankan script build dengan package manager proyek (`npm run build` atau `pnpm run build`), lalu membangun dan mem-push image. Dockerfile proyek bertugas menyalin hasil build ke image. Aturan tag sama dengan `common/docker-build-push`.
 
-Env yang dibutuhkan saat build (mis. `VITE_API_URL`) diberikan lewat `env:` di step ini. Kedua action di dalamnya dipanggil pada versi yang sama dengan `deploy-fe` itu sendiri.
+Env yang dibutuhkan saat build (mis. `VITE_API_URL`) diberikan lewat `env:` di step ini. Action di dalamnya dipanggil pada versi yang sama dengan `deploy-fe` itu sendiri.
+
+Bila `telegram-token` diisi, `deploy-fe` mengirim notifikasi deploy lewat [`common/telegram-notify`](#commontelegram-notify) setelah image berhasil di-push, dengan format dan aturan environment action itu. `telegram-to` wajib bila `telegram-token` diisi (dicek sebelum build), dan notifikasi butuh runner Linux dengan Docker. Tanpa `telegram-token`, notifikasi dilewati.
 
 | Input | Default | Keterangan |
 | --- | --- | --- |
@@ -207,6 +209,10 @@ Env yang dibutuhkan saat build (mis. `VITE_API_URL`) diberikan lewat `env:` di s
 | `context` | `''` | Build context Docker; kosong berarti `working-directory` |
 | `file` | `''` | Path Dockerfile; kosong berarti `Dockerfile` di dalam context |
 | `driver-opts` | `''` | Opsi driver buildx |
+| `telegram-token` | `''` | Token bot Telegram; kosong berarti tanpa notifikasi |
+| `telegram-to` | `''` | Chat ID Telegram tujuan |
+| `telegram-topic-id` | `''` | ID topik di grup forum; kosong untuk chat biasa |
+| `telegram-service` | `''` | Nama service di pesan; kosong berarti nama repo |
 
 | Output | Keterangan |
 | --- | --- |
@@ -253,6 +259,9 @@ jobs:
           username: ${{ secrets.HARBOR_USERNAME }}
           password: ${{ secrets.HARBOR_PASSWORD }}
           node-version: 22
+          telegram-token: ${{ secrets.TELEGRAM_TOKEN }}
+          telegram-to: ${{ secrets.TELEGRAM_TO }}
+          telegram-topic-id: ${{ secrets.TELEGRAM_TOPIC_ID }}
 ```
 
 ## Menambah action baru

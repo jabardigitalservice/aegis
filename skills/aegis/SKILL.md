@@ -63,3 +63,4 @@ Pakai saat proyek frontend Node (npm atau pnpm) di-build lalu dikemas ke image d
 - Input wajib: `registry` (host), `image` (tanpa host, mis. `proyek/app`), `username`, `password`. Opsional: `build-script` (default `build`), `working-directory` (default `.`, juga jadi build context Docker).
 - Env build (mis. `VITE_API_URL`) diberikan lewat `env:` pada step ini.
 - Dockerfile proyek menyalin hasil build (mis. `dist/`) ke image. Tag sama dengan `common/docker-build-push`.
+- Notifikasi deploy ke Telegram: isi `telegram-token`, `telegram-to`, dan bila grup forum `telegram-topic-id` dari `secrets.*`; `telegram-service` default nama repo. Terkirim setelah push berhasil dan butuh runner Linux dengan Docker; tanpa `telegram-token` dilewati. Notifikasi ini menggantikan step `common/telegram-notify` setelah `deploy-fe`.
