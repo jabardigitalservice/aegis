@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.3.0](https://github.com/jabardigitalservice/aegis/compare/v1.2.1...v1.3.0) (2026-12-10)
+
+
+### Features
+
+* notifikasi Telegram opsional di deploy/deploy-fe ([fa48849](https://github.com/jabardigitalservice/aegis/commit/fa4884972b821aa24ab76a89f7259d9a712b084848fadbe65b0b8eb40158f076))
+* notifikasi Telegram opsional di deploy/deploy-fe ([3769750](https://github.com/jabardigitalservice/aegis/commit/3769750a6c279baa4746b2f8896a6081c97e4e1df5b8f3d70af3a10efe1bdb9a))
+
+
+### Bug Fixes
+
+* write all repository content in English ([50fda58](https://github.com/jabardigitalservice/aegis/commit/50fda580a3c356db13d784f6c8384334363ea30ad3bd4b92e20ad453d08b9cde))
+
 ## [1.2.1](https://github.com/jabardigitalservice/aegis/compare/v1.2.0...v1.2.1) (2026-12-10)
 
 
