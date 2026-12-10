@@ -12,8 +12,8 @@ Each workflow step that the index below covers calls an Aegis action. All jabard
 1. Match. Map each workflow step that you need to the action index. Write a step that matches no action as a normal step. When each workflow step has an action or is marked as a normal step, this step is done.
 2. Select the version. Use one version form for all Aegis actions in the workflow:
 
-   - `@v1`: the default. It always points to the latest `v1.x.y` release.
-   - `@vX.Y.Z`, the full tag of the latest release: if the user needs a build that does not change (for example a production workflow) or asks for a pinned version, use this form. A full Aegis tag stays on its release commit. Only the major tag `v1` moves.
+   - `@v2`: the default. It always points to the latest `v2.x.y` release.
+   - `@vX.Y.Z`, the full tag of the latest release: if the user needs a build that does not change (for example a production workflow) or asks for a pinned version, use this form. A full Aegis tag stays on its release commit. Only the major tag `v2` moves.
    - `@<sha>  # vX.Y.Z`: if the user or the policy of the caller repository requires a SHA pin, use this form.
 
    The last two forms need the tag and the commit SHA of the latest release. Get them from the output line of this command. Column 1 is the SHA, column 2 is the tag, and pre-releases are filtered out:
@@ -22,12 +22,12 @@ Each workflow step that the index below covers calls an Aegis action. All jabard
    git ls-remote --tags --refs --sort=-version:refname git@github.com:jabardigitalservice/aegis.git 'refs/tags/v*.*.*' | grep -E 'refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$' | head -1
    ```
 
-   If the command fails (for example, without an SSH key), use `gh`. Get the tag from `gh api repos/jabardigitalservice/aegis/releases/latest --jq .tag_name`, then the SHA from `gh api repos/jabardigitalservice/aegis/commits/<tag> --jq .sha`. If both fail, use `@v1` and tell the user that you did not look up the full version. A pin request gets a full tag or a SHA. When the version form matches what the user needs and each Aegis `uses` has the same version, this step is done.
+   If the command fails (for example, without an SSH key), use `gh`. Get the tag from `gh api repos/jabardigitalservice/aegis/releases/latest --jq .tag_name`, then the SHA from `gh api repos/jabardigitalservice/aegis/commits/<tag> --jq .sha`. If both fail, use `@v2` and tell the user that you did not look up the full version. A pin request gets a full tag or a SHA. When the version form matches what the user needs and each Aegis `uses` has the same version, this step is done.
 3. Write the step. Use `uses: jabardigitalservice/aegis/<domain>/<action>@<version>`, set each required input from the index, and take credentials from `secrets.*`. Write the trigger, `concurrency`, `environment`, and `permissions` in the workflow, because a composite action cannot set them. When each required input in the index has a value, this step is done.
 4. Optional inputs. The index does not list all inputs, for example the Dockerfile path or the Node version. If you need such an input, read the `action.yml` of that action. It is the source of truth for all inputs:
 
-   - If this skill is installed as a plugin: `../../<domain>/<action>/action.yml` from the folder of this skill. It contains the `v1` release from the last plugin install or update.
-   - In other cases: `gh api 'repos/jabardigitalservice/aegis/contents/<domain>/<action>/action.yml?ref=<ref>' --jq .content | base64 -d`. Here `<ref>` is `v1`, the full tag, or the SHA from step 2 (without the version comment).
+   - If this skill is installed as a plugin: `../../<domain>/<action>/action.yml` from the folder of this skill. It contains the `v2` release from the last plugin install or update.
+   - In other cases: `gh api 'repos/jabardigitalservice/aegis/contents/<domain>/<action>/action.yml?ref=<ref>' --jq .content | base64 -d`. Here `<ref>` is `v2`, the full tag, or the SHA from step 2 (without the version comment).
 
    If you cannot read the file, use only the inputs in the index. Tell the user that you did not look up the other inputs.
 
@@ -70,10 +70,10 @@ If a Node frontend project (npm or pnpm) is built, packed into an image, and pus
 If a workflow writes the new image tag into a manifest repository, use this action. A manifest repository is a git repository with deploy YAML that a GitOps tool such as Argo CD reads. Put the action in the same job, after the image push (`deploy/deploy-fe` or `common/docker-build-push`).
 
 - Only the user knows the manifest repository, the YAML file, and the yq path. If the request does not give all three, ask for them before you write the workflow. Do not write a placeholder or a guessed value.
-- Required inputs: `repository` (`owner/repo`, for example `org/manifests`), `ssh-key` (deploy key from `secrets.*`), `file` (YAML file), `path` (yq path, for example `.image.tag`).
-- The manifest repository must be on the GitHub instance of the workflow. If the user gives an SSH URL such as `git@github.com:org/manifests.git`, write `org/manifests`. If it is on another host (for example GitLab), tell the user that this action cannot use it.
-- Optional inputs: `known-hosts` (host key lines, only for a GitHub Enterprise Server), `branch` (default `main`), `tag`.
-- Leave out `known-hosts` for github.com. Only a GitHub Enterprise Server needs it. Then take it from a variable, for example `${{ vars.MANIFESTS_KNOWN_HOSTS }}`, and do not write a host key from memory.
+- Required inputs: `repository` (project path with subgroups, for example `group/manifests`), `ssh-key` (deploy key from `secrets.*`), `file` (YAML file), `path` (yq path, for example `.image.tag`).
+- Optional inputs: `host` (default `gitlab.com`), `known-hosts`, `branch` (default `main`), `tag`.
+- If the user gives an SSH URL such as `git@gitlab.com:group/manifests.git`, write `repository: group/manifests`. If the host is not gitlab.com, also set `host`, for example `host: github.com`. For gitlab.com, leave out `host`.
+- Leave out `known-hosts` for gitlab.com and github.com, because the action has their host keys. Another host needs it. Then take it from a variable, for example `${{ vars.MANIFESTS_KNOWN_HOSTS }}`, and do not write a host key from memory.
 - Leave `tag` empty to use the immutable tag of `common/docker-build-push` (`X.Y.Z` or `<branch>-<sha7>`). Do not pass `latest`.
 - If one workflow deploys staging on a branch push and production on a release, select the file from the event. For example, the user gives `apps/web/staging/values.yaml` and `apps/web/production/values.yaml`. Then write `file: apps/web/${{ github.event_name == 'release' && 'production' || 'staging' }}/values.yaml`.
 - If the workflow sends a Telegram notification, use a `common/telegram-notify` step after this action, not the `telegram-*` inputs of `deploy/deploy-fe`. Then the message goes out after the manifest update.

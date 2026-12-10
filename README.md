@@ -9,10 +9,10 @@ Aegis is a set of GitHub Actions composite actions for CI/CD, grouped by domain.
 Call an action with its folder path and the major version tag:
 
 ```yaml
-- uses: jabardigitalservice/aegis/fe/setup-node-cache@v1
+- uses: jabardigitalservice/aegis/fe/setup-node-cache@v2
 ```
 
-`@v1` always points to the latest `v1.x.y` release. If you need a build that does not change, pin a full tag (for example `@v1.0.0`) or a commit SHA.
+`@v2` always points to the latest `v2.x.y` release. If you need a build that does not change, pin a full tag (for example `@v2.0.0`) or a commit SHA. `@v1` stays on `v1.4.0`.
 
 ## Use with an AI agent
 
@@ -95,7 +95,7 @@ A pnpm project must have the `packageManager` field in `package.json`, for examp
 ```yaml
 steps:
   - uses: actions/checkout@v7
-  - uses: jabardigitalservice/aegis/fe/setup-node-cache@v1
+  - uses: jabardigitalservice/aegis/fe/setup-node-cache@v2
     with:
       node-version: 22
   - run: npm test
@@ -152,7 +152,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # Build the application (for example Flutter web) here, before the image build.
-      - uses: jabardigitalservice/aegis/common/docker-build-push@v1
+      - uses: jabardigitalservice/aegis/common/docker-build-push@v2
         with:
           registry: registry.example.com
           image: <project>/<image>
@@ -182,7 +182,7 @@ The default environment is `production` for a release and the branch name for a 
 | `environment` | `''` | Environment in the message. Empty means `production` for a release, or the branch name for a push |
 
 ```yaml
-- uses: jabardigitalservice/aegis/common/telegram-notify@v1
+- uses: jabardigitalservice/aegis/common/telegram-notify@v2
   with:
     token: ${{ secrets.TELEGRAM_TOKEN }}
     to: ${{ secrets.TELEGRAM_TO }}
@@ -251,7 +251,7 @@ jobs:
     environment: ${{ github.event_name == 'release' && 'production' || 'staging' }}
     steps:
       - uses: actions/checkout@v7
-      - uses: jabardigitalservice/aegis/deploy/deploy-fe@v1
+      - uses: jabardigitalservice/aegis/deploy/deploy-fe@v2
         env:
           VITE_API_URL: ${{ vars.API_URL }}
         with:
@@ -267,9 +267,9 @@ jobs:
 
 ### deploy/update-image-tag
 
-This action writes the image tag into a manifest repository. A manifest repository is a git repository that holds the deploy YAML, for example Helm values that Argo CD reads. The action clones it with [`actions/checkout`](https://github.com/actions/checkout) and a deploy key, which is an SSH key with access to one repository only. It sets one value in one YAML file, then commits and pushes directly to the branch.
+This action writes the image tag into a manifest repository. A manifest repository is a git repository that holds the deploy YAML, for example Helm values that Argo CD reads. The action clones it over SSH with a deploy key, which is an SSH key with access to one repository only. It sets one value in one YAML file, then commits and pushes directly to the branch.
 
-The manifest repository must be on the GitHub instance that runs the workflow, because `actions/checkout` clones only from there. The clone goes into a temporary folder in the workspace. After the run, also after an error, the action removes the folder. It also removes the key files and the token file that `actions/checkout` wrote for the clone.
+The default host is gitlab.com. The clone goes into a temporary folder in the workspace, and the key goes into `RUNNER_TEMP`. After the run, also after an error, the action removes the folder, the key, and its known_hosts file.
 
 The action changes only the text of that value. Comments, blank lines, indentation, and quotes in the file stay the same. If YAML reads the tag as a number (for example `1.10`), the action puts quotes around it.
 
@@ -286,13 +286,16 @@ Behavior:
 - The commit author is `github-actions[bot]`. The message is `chore: update image tag to <tag> in <file>`, with the source repository and the commit SHA in the body.
 - The action reads the YAML with the [`mikefarah/yq`](https://github.com/mikefarah/yq) action, which runs as a Docker container. So it needs a Linux runner with Docker. The runner does not need yq.
 
-Add the public key as a deploy key with write access in the manifest repository. Put the private key in a secret of the caller repository. If `ssh-key` is empty, the action stops with an error before the clone. `actions/checkout` has the host keys of github.com. Only a GitHub Enterprise Server needs `known-hosts`.
+Add the public key as a deploy key in the manifest repository. On GitLab, select "Grant write permissions to this key". On GitHub, select "Allow write access". Put the private key in a secret of the caller repository. If `ssh-key` is empty, the action stops with an error before the clone.
+
+The action has the published host keys of gitlab.com and github.com, and it does not use `ssh-keyscan`. If `known-hosts` has a value, the action uses only those lines, also for gitlab.com and github.com. Another host needs `known-hosts`. The action ignores the `~/.ssh/config` file of the runner and a `GIT_SSH_COMMAND` of the caller.
 
 | Input | Default | Description |
 | --- | --- | --- |
-| `repository` | required | The manifest repository as `owner/repo`, for example `org/manifests` |
+| `host` | `''` | SSH host of the git server. Empty means `gitlab.com` |
+| `repository` | required | Project path on the host, with subgroups, for example `group/manifests` |
 | `ssh-key` | required | Private deploy key with write access |
-| `known-hosts` | `''` | Host key lines for a GitHub Enterprise Server. Empty means the host keys of github.com |
+| `known-hosts` | `''` | Host key lines of the host. Empty means the built-in keys of gitlab.com or github.com |
 | `branch` | `main` | Branch of the manifest repository |
 | `file` | required | Path of the YAML file, for example `apps/web/values.yaml` |
 | `path` | required | yq path of the tag value, for example `.image.tag` |
@@ -301,15 +304,15 @@ Add the public key as a deploy key with write access in the manifest repository.
 Example workflow: after the image push, the staging values get the new tag.
 
 ```yaml
-      - uses: jabardigitalservice/aegis/deploy/deploy-fe@v1
+      - uses: jabardigitalservice/aegis/deploy/deploy-fe@v2
         with:
           registry: registry.example.com
           image: <project>/<image>
           username: ${{ secrets.HARBOR_USERNAME }}
           password: ${{ secrets.HARBOR_PASSWORD }}
-      - uses: jabardigitalservice/aegis/deploy/update-image-tag@v1
+      - uses: jabardigitalservice/aegis/deploy/update-image-tag@v2
         with:
-          repository: <org>/<manifests>
+          repository: <group>/<manifests>
           ssh-key: ${{ secrets.MANIFESTS_DEPLOY_KEY }}
           file: apps/<service>/staging/values.yaml
           path: .image.tag

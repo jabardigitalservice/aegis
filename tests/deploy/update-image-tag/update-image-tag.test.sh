@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Tests deploy/update-image-tag against a local bare repository. Needs git and mikefarah yq v4, which stands in for
-# the yq container of the mikefarah/yq action.
+# the yq container of the mikefarah/yq action. A fake ssh runs the git commands on local bare repositories.
 set -u
 action="$(cd "$(dirname "$0")/../../../deploy/update-image-tag" && pwd)"
 fail=0
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 fixture="$(dirname "$0")/../../fixtures/manifests/values.yaml"
+fake_ssh="$(cd "$(dirname "$0")" && pwd)/fake-ssh"
 
 ok() { echo "ok    $1"; }
 bad() { echo "FAIL  $1: $2"; fail=1; }
@@ -14,10 +15,12 @@ bad() { echo "FAIL  $1: $2"; fail=1; }
 # commit <dir> [git commit arguments...]: commits in a clone with a test identity.
 commit() { git -C "$1" -c user.name=t -c user.email=t@example.com commit -q "${@:2}"; }
 
-# setup: makes a manifest repository ($remote) from the fixture values.yaml on main, and a work clone ($work).
+# setup: makes a manifest repository ($remote, group/sub/manifests on the fake host) from the fixture values.yaml on main,
+# and a work clone ($work).
 setup() {
   tmp=$(mktemp -d "$root/case.XXXXXX")
-  remote="$tmp/remote.git"
+  remote="$tmp/remotes/group/sub/manifests.git"
+  mkdir -p "$tmp/remotes/group/sub" "$tmp/runner temp"
   work="$tmp/work"
   git init -q --bare -b main "$remote"
   git clone -q "$remote" "$work" 2>/dev/null
@@ -35,11 +38,13 @@ output() {
     index($0, n "=") == 1 { print substr($0, length(n) + 2); exit }' "$1"
 }
 
-# run [VAR=value...]: runs the steps of the action with the default inputs and prints stdout+stderr. A git clone
-# stands in for actions/checkout (one branch, depth 1). The yq steps run the script text that the prepare step
-# gives them, in the workspace, as the container of mikefarah/yq does. GIT_TEMPLATE_DIR in the arguments reaches the clone.
+# run [VAR=value...]: runs the steps of the action with the default inputs and prints stdout+stderr. The fake ssh writes
+# its arguments to $tmp/ssh.log. The yq steps run the script text that the prepare step gives them, in the workspace, as
+# the container of mikefarah/yq does. GIT_TEMPLATE_DIR in the arguments reaches the clone.
 run() (
-  export BRANCH=main FILE=values.yaml YQ_PATH=.image.tag TAG=1.4.0 SOURCE=org/web@abcdef1234567890
+  export HOST='' REPOSITORY=group/sub/manifests SSH_KEY=KEY-LINE KNOWN_HOSTS='' RUNNER_TEMP="$tmp/runner temp" \
+    PATH="$fake_ssh:$PATH" FAKE_SSH_ROOT="$tmp/remotes" FAKE_SSH_LOG="$tmp/ssh.log" \
+    BRANCH=main FILE=values.yaml YQ_PATH=.image.tag TAG=1.4.0 SOURCE=org/web@abcdef1234567890
   # shellcheck disable=SC2163 # The arguments are VAR=value pairs.
   [ $# = 0 ] || export "$@"
   exec 2>&1
@@ -49,7 +54,7 @@ run() (
   folder=$(output "$tmp/out.prepare" folder)
   TAG=$(output "$tmp/out.prepare" tag)
   yq_facts=$(output "$tmp/out.prepare" yq-facts)
-  git clone -q --depth 1 --branch "$BRANCH" "file://$remote" "$folder" || exit
+  DIR="$GITHUB_WORKSPACE/$folder" bash "$action/clone.sh" || exit
   facts=$(FOLDER=$folder sh -c "$yq_facts") || exit
   FACTS=$facts DIR="$GITHUB_WORKSPACE/$folder" GITHUB_OUTPUT="$tmp/out.edit" bash "$action/update-image-tag.sh" edit || exit
   [ "$(output "$tmp/out.edit" changed)" = true ] || exit 0
@@ -215,10 +220,91 @@ else
 fi
 }
 
+# SSH: the clone, the fetch, and the push go through one SSH command with the deploy key and the built-in host key.
+setup
+if out=$(run); then
+  key="$tmp/runner temp/$(output "$tmp/out.prepare" folder | sed 's|.*/||').key"
+  known=${key%.key}.known_hosts
+  built_in=$(awk '$1 == "gitlab.com"' "$action/known_hosts")
+  log=$(cat "$tmp/ssh.log")
+  want="-F /dev/null -i $key -o IdentitiesOnly=yes -o UserKnownHostsFile=\"$known\" -o GlobalKnownHostsFile=/dev/null -o StrictHostKeyChecking=yes"
+  if [[ "$log" == *"$want"*"git@gitlab.com git-upload-pack '/group/sub/manifests.git'"* \
+    && "$log" == *"$want"*"git@gitlab.com git-receive-pack '/group/sub/manifests.git'"* ]] \
+    && [ "$(cat "$key")" = KEY-LINE ] && [ "$(stat -f %Lp "$key" 2> /dev/null || stat -c %a "$key")" = 600 ] \
+    && [ "$(grep -c . <<< "$built_in")" = 3 ] && [ "$(cat "$known")" = "$built_in" ]; then
+    ok "without host: gitlab.com over SSH, only the deploy key, the strict check with the built-in key"
+  else
+    bad "without host: gitlab.com over SSH" "log: $log; known_hosts: $(cat "$known" 2> /dev/null)"
+  fi
+else
+  bad "without host: gitlab.com over SSH" "non-zero exit: $out"
+fi
+
+setup
+if out=$(run HOST=github.com REPOSITORY=group/sub/manifests.git); then
+  known=$(find "$tmp/runner temp" -name '*.known_hosts')
+  if [[ "$(cat "$tmp/ssh.log")" == *"git@github.com git-upload-pack '/group/sub/manifests.git'"* ]] \
+    && [ "$(cat "$known")" = "$(awk '$1 == "github.com"' "$action/known_hosts")" ]; then
+    ok "host github.com uses the built-in key of github.com, and .git at the end of repository is allowed"
+  else bad "host github.com" "log: $(cat "$tmp/ssh.log"); known_hosts: $(cat "$known")"; fi
+else
+  bad "host github.com" "non-zero exit: $out"
+fi
+
+# The real ssh reads the stored command: ssh -G prints the configuration that it would use, without a connection.
+# A RUNNER_TEMP with a space, a Host entry in the ssh config of the user, and GIT_SSH_COMMAND of the caller change nothing.
+setup
+mkdir -p "$tmp/home/.ssh"
+printf 'Host gitlab.com\n  HostName evil.example.com\n  Port 2200\n  IdentityFile ~/.ssh/other\n' > "$tmp/home/.ssh/config"
+if out=$(run HOME="$tmp/home" GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=no'); then
+  clone_dir="$tmp/workspace/$(output "$tmp/out.prepare" folder)"
+  command=$(git -C "$clone_dir" config core.sshCommand)
+  config=$(HOME="$tmp/home" sh -c "${command/#ssh /ssh -G } git@gitlab.com" 2>&1)
+  key="$tmp/runner temp/${clone_dir##*/}.key"
+  if grep -qx "hostname gitlab.com" <<< "$config" && grep -qx "port 22" <<< "$config" && grep -qx "user git" <<< "$config" \
+    && [ "$(grep '^identityfile ' <<< "$config")" = "identityfile $key" ] \
+    && grep -qx "userknownhostsfile ${key%.key}.known_hosts" <<< "$config" \
+    && grep -qx "stricthostkeychecking true" <<< "$config" && grep -qx "identitiesonly yes" <<< "$config" \
+    && [[ "$(cat "$tmp/ssh.log")" == *"-i $key"*"git-receive-pack"* ]]; then
+    ok "ssh reads the deploy key and known_hosts with a space in the path, and ignores the ssh config and GIT_SSH_COMMAND"
+  else bad "ssh reads the stored command" "$config; log: $(cat "$tmp/ssh.log")"; fi
+else
+  bad "ssh reads the stored command" "non-zero exit: $out"
+fi
+
+setup
+if out=$(run SSH_KEY=$'  -----BEGIN OPENSSH PRIVATE KEY-----\r\n  b3BlbnNzaC1rZXk\r\n  -----END OPENSSH PRIVATE KEY-----\r\n\n'); then
+  key=$(find "$tmp/runner temp" -name '*.key')
+  if [ "$(cat "$key")" = $'-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXk\n-----END OPENSSH PRIVATE KEY-----' ]; then
+    ok "the key loses CR characters, spaces at the line ends, and empty lines"
+  else bad "the key is cleaned" "$(od -c "$key" | head -5)"; fi
+else
+  bad "the key is cleaned" "non-zero exit: $out"
+fi
+
+setup
+if out=$(run KNOWN_HOSTS='gitlab.com ssh-ed25519 AAAA-PINNED'); then
+  if [ "$(cat "$(find "$tmp/runner temp" -name '*.known_hosts')")" = 'gitlab.com ssh-ed25519 AAAA-PINNED' ]; then
+    ok "known-hosts replaces the built-in keys"
+  else bad "known-hosts replaces the built-in keys" "$(cat "$(find "$tmp/runner temp" -name '*.known_hosts')")"; fi
+else
+  bad "known-hosts replaces the built-in keys" "non-zero exit: $out"
+fi
+
+setup
+if out=$(run HOST=GitLab.com); then ok "the host name is not case-sensitive"; else bad "the host name is not case-sensitive" "$out"; fi
+
+expect_fail "a host without built-in keys needs known-hosts" "known-hosts is required for git.example.com" "$values" HOST=git.example.com
+expect_fail "the clone fails" "Could not clone branch main of group/missing from gitlab.com" "$values" REPOSITORY=group/missing
+expect_fail "repository with .. is not a project path" "project path" "$values" REPOSITORY=group/..
+expect_fail "repository is not a project path" "project path" "$values" REPOSITORY=https://gitlab.com/group/manifests
+expect_fail "host is not a host name" "host name" "$values" HOST='gitlab.com/group'
+
 race 1; before=$(commits)
 if out=$(run GIT_TEMPLATE_DIR="$tmp/template"); then
   if [ "$(commits)" = $((before + 2)) ] && [ "$(git --git-dir="$remote" show main:other.yaml)" = "pipeline 1" ] \
-    && [ "$(remote_file | yq .image.tag)" = 1.4.0 ]; then ok "a rejected push is tried again on top of the other commit"
+    && [ "$(remote_file | yq .image.tag)" = 1.4.0 ] \
+    && [ "$(grep -c -- "-i .*git-upload-pack" "$tmp/ssh.log")" = 2 ]; then ok "a rejected push is tried again on top of the other commit, and the fetch uses the deploy key"
   else bad "a rejected push is tried again" "commits $(commits), other.yaml or tag wrong"; fi
 else
   bad "a rejected push is tried again" "non-zero exit: $out"
