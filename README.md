@@ -114,7 +114,7 @@ Tag ditentukan dari event:
 
 | Input | Default | Keterangan |
 | --- | --- | --- |
-| `registry` | wajib | Host registry, mis. `harbor.digitalservice.id` |
+| `registry` | wajib | Host registry, mis. `registry.example.com` |
 | `image` | wajib | Nama image tanpa host registry, mis. `proyek/app`; action gagal jika diawali host registry |
 | `username` | wajib | Username registry |
 | `password` | wajib | Password atau token registry |
@@ -153,7 +153,7 @@ jobs:
       # Build aplikasi (mis. Flutter web) di sini, sebelum image dibangun.
       - uses: jabardigitalservice/aegis/common/docker-build-push@v1
         with:
-          registry: harbor.digitalservice.id
+          registry: registry.example.com
           image: <proyek>/<image>
           username: ${{ secrets.HARBOR_USERNAME }}
           password: ${{ secrets.HARBOR_PASSWORD }}
@@ -197,7 +197,7 @@ Env yang dibutuhkan saat build (mis. `VITE_API_URL`) diberikan lewat `env:` di s
 
 | Input | Default | Keterangan |
 | --- | --- | --- |
-| `registry` | wajib | Host registry, mis. `harbor.digitalservice.id` |
+| `registry` | wajib | Host registry, mis. `registry.example.com` |
 | `image` | wajib | Nama image tanpa host registry, mis. `proyek/app` |
 | `username` | wajib | Username registry |
 | `password` | wajib | Password atau token registry |
@@ -248,7 +248,7 @@ jobs:
         env:
           VITE_API_URL: ${{ vars.API_URL }}
         with:
-          registry: harbor.digitalservice.id
+          registry: registry.example.com
           image: <proyek>/<image>
           username: ${{ secrets.HARBOR_USERNAME }}
           password: ${{ secrets.HARBOR_PASSWORD }}
@@ -264,7 +264,7 @@ jobs:
 5. Tambah bagian di README ini: fungsi, tabel input/output, dan contoh pemakaian.
 6. Tambah action ke indeks di `skills/aegis/SKILL.md` (kapan dipakai, input wajib, hal yang tidak terlihat di `action.yml`), `version` di `.claude-plugin/plugin.json` naik otomatis saat rilis, sehingga pemakai plugin mendapat indeks baru.
 
-Setiap PR menjalankan yamllint, actionlint, dan semua job uji.
+Setiap PR menjalankan yamllint, actionlint, cek domain internal, dan semua job uji. Contoh host di dokumentasi dan input memakai `registry.example.com`, bukan domain internal.
 
 ## Rilis
 

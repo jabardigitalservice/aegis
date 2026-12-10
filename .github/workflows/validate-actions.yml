@@ -23,6 +23,10 @@ jobs:
         run: git ls-files -z '*.sh' | xargs -0 shellcheck
       - name: Tes tag major saat rilis
         run: bash tests/release/major-tag.test.sh
+      - name: Tes cek domain internal
+        run: bash tests/lint/check-internal-domain.test.sh
+      - name: Cek domain internal
+        run: bash .github/scripts/check-internal-domain.sh
 
   test-fe-setup-node-cache:
     runs-on: ubuntu-latest
