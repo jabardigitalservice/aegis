@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Sets one yq path in one YAML file of the manifest repository to the image tag, then commits and pushes.
-# Env: REPOSITORY, SSH_KEY, KNOWN_HOSTS, BRANCH, FILE, YQ_PATH, TAG, SOURCE (repository@sha for the commit message).
+# Env: DIR (a clone of the manifest repository from actions/checkout, with the key for the push), BRANCH, FILE, YQ_PATH,
+# TAG, SOURCE (repository@sha for the commit message).
 # An empty TAG also needs EVENT_NAME, REF_NAME, and SHA.
 set -euo pipefail
 
@@ -17,38 +18,6 @@ if [ -z "$TAG" ]; then
   if ! tags=$(REGISTRY=registry IMAGE=image bash "$resolve"); then echo "$tags"; exit 1; fi
   first=${tags%%,*}
   TAG=${first#registry/image:}
-fi
-
-work=$(mktemp -d)
-ssh_dir=$(mktemp -d)
-trap 'rm -rf "$work" "$ssh_dir"' EXIT
-
-# SSH_KEY is the deploy key. KNOWN_HOSTS is the host key of the git server.
-if [ -z "${SSH_KEY:-}" ]; then
-  # Only a local file:// repository (the CI test) works without a deploy key.
-  case "$REPOSITORY" in
-    file://*) ;;
-    *) die "ssh-key is required for $REPOSITORY." ;;
-  esac
-else
-  # A secret often loses its last newline. Without it, ssh rejects the key ("invalid format").
-  printf '%s\n' "$SSH_KEY" > "$ssh_dir/key"
-  chmod 600 "$ssh_dir/key"
-  if [ -n "${KNOWN_HOSTS:-}" ]; then
-    printf '%s\n' "$KNOWN_HOSTS" > "$ssh_dir/known_hosts"
-  else
-    # ssh://[user@]host[:port]/path or [user@]host:path
-    case "$REPOSITORY" in
-      ssh://*) hostport=${REPOSITORY#ssh://}; hostport=${hostport%%/*}; hostport=${hostport#*@} ;;
-      *) hostport=${REPOSITORY%%:*}; hostport=${hostport#*@} ;;
-    esac
-    host=${hostport%%:*}
-    port=${hostport#"$host"}; port=${port#:}
-    echo "::warning::known-hosts is empty, so the host key of $host comes from ssh-keyscan. The action cannot detect a false host. Set known-hosts to pin the key."
-    ssh-keyscan -p "${port:-22}" "$host" > "$ssh_dir/known_hosts" 2> /dev/null || true
-    [ -s "$ssh_dir/known_hosts" ] || die "ssh-keyscan got no host key from $host."
-  fi
-  export GIT_SSH_COMMAND="ssh -i '$ssh_dir/key' -o IdentitiesOnly=yes -o UserKnownHostsFile='$ssh_dir/known_hosts' -o StrictHostKeyChecking=yes"
 fi
 
 # check_path: stops if FILE or YQ_PATH cannot take the tag.
@@ -148,8 +117,7 @@ rebase_on_latest() {
   write_line_again
 }
 
-git clone -q --depth 1 --branch "$BRANCH" "$REPOSITORY" "$work"
-cd "$work"
+cd "$DIR"
 
 check_path
 # A number that looks like the tag (tag: 1.0) still gets quotes.

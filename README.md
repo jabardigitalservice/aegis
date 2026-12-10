@@ -75,7 +75,7 @@ In Claude Code, the plugin content comes from the `v1` tag, not from `main`. The
 | [`common/docker-build-push`](#commondocker-build-push) | Builds a Docker image with a layer cache, then pushes all tags to the registry |
 | [`common/telegram-notify`](#commontelegram-notify) | Sends a JSA-format deploy notification to Telegram |
 | [`deploy/deploy-fe`](#deploydeploy-fe) | Sets up Node, builds the frontend, builds and pushes the image, and optionally sends a Telegram notification, in one step |
-| [`deploy/update-image-tag`](#deployupdate-image-tag) | Sets the image tag in a YAML file of a manifest repository, then commits and pushes over SSH |
+| [`deploy/update-image-tag`](#deployupdate-image-tag) | Sets the image tag in a YAML file of a manifest repository, then commits and pushes with a deploy key |
 
 ### fe/setup-node-cache
 
@@ -267,7 +267,9 @@ jobs:
 
 ### deploy/update-image-tag
 
-This action writes the image tag into a manifest repository. A manifest repository is a git repository that holds the deploy YAML, for example Helm values that Argo CD reads. The action clones it over SSH with a deploy key, which is an SSH key with access to one repository only. It sets one value in one YAML file, then commits and pushes directly to the branch.
+This action writes the image tag into a manifest repository. A manifest repository is a git repository that holds the deploy YAML, for example Helm values that Argo CD reads. The action clones it with [`actions/checkout`](https://github.com/actions/checkout) and a deploy key, which is an SSH key with access to one repository only. It sets one value in one YAML file, then commits and pushes directly to the branch.
+
+The manifest repository must be on the GitHub instance that runs the workflow, because `actions/checkout` clones only from there. The clone goes into a temporary folder in the workspace. After the run, also after an error, the action removes the folder. It also removes the key files and the token file that `actions/checkout` wrote for the clone.
 
 The action changes only the text of that value. Comments, blank lines, indentation, and quotes in the file stay the same. If YAML reads the tag as a number (for example `1.10`), the action puts quotes around it.
 
@@ -284,13 +286,13 @@ Behavior:
 - The commit author is `github-actions[bot]`. The message is `chore: update image tag to <tag> in <file>`, with the source repository and the commit SHA in the body.
 - The runner must have [mikefarah yq](https://github.com/mikefarah/yq) v4. GitHub-hosted Ubuntu runners have it.
 
-Add the public key as a deploy key with write access in the manifest repository. Put the private key in a secret of the caller repository. Get the host key line for `known-hosts` with `ssh-keyscan github.com`, and compare it with the fingerprints that the git host publishes. If `known-hosts` is empty, the action gets the host key with `ssh-keyscan` and prints a warning. Then the action cannot detect a false host.
+Add the public key as a deploy key with write access in the manifest repository. Put the private key in a secret of the caller repository. If `ssh-key` is empty, the action stops with an error before the clone. `actions/checkout` has the host keys of github.com. Only a GitHub Enterprise Server needs `known-hosts`.
 
 | Input | Default | Description |
 | --- | --- | --- |
-| `repository` | required | SSH URL of the manifest repository, for example `git@github.com:org/manifests.git` |
+| `repository` | required | The manifest repository as `owner/repo`, for example `org/manifests` |
 | `ssh-key` | required | Private deploy key with write access |
-| `known-hosts` | `''` | Host key line of the git server. Empty means `ssh-keyscan`, which cannot detect a false host |
+| `known-hosts` | `''` | Host key lines for a GitHub Enterprise Server. Empty means the host keys of github.com |
 | `branch` | `main` | Branch of the manifest repository |
 | `file` | required | Path of the YAML file, for example `apps/web/values.yaml` |
 | `path` | required | yq path of the tag value, for example `.image.tag` |
@@ -307,9 +309,8 @@ Example workflow: after the image push, the staging values get the new tag.
           password: ${{ secrets.HARBOR_PASSWORD }}
       - uses: jabardigitalservice/aegis/deploy/update-image-tag@v1
         with:
-          repository: git@github.com:<org>/<manifests>.git
+          repository: <org>/<manifests>
           ssh-key: ${{ secrets.MANIFESTS_DEPLOY_KEY }}
-          known-hosts: ${{ vars.MANIFESTS_KNOWN_HOSTS }}
           file: apps/<service>/staging/values.yaml
           path: .image.tag
 ```

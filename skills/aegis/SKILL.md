@@ -69,10 +69,11 @@ If a Node frontend project (npm or pnpm) is built, packed into an image, and pus
 
 If a workflow writes the new image tag into a manifest repository, use this action. A manifest repository is a git repository with deploy YAML that a GitOps tool such as Argo CD reads. Put the action in the same job, after the image push (`deploy/deploy-fe` or `common/docker-build-push`).
 
-- Only the user knows the SSH URL of the manifest repository, the YAML file, and the yq path. If the request does not give all three, ask for them before you write the workflow. Do not write a placeholder or a guessed value.
-- Required inputs: `repository` (SSH URL, for example `git@github.com:org/manifests.git`), `ssh-key` (deploy key from `secrets.*`), `file` (YAML file), `path` (yq path, for example `.image.tag`).
-- Optional inputs: `known-hosts` (host key line), `branch` (default `main`), `tag`.
-- Take `known-hosts` from a variable, for example `${{ vars.MANIFESTS_KNOWN_HOSTS }}`. Do not write a host key from memory. Tell the user to get the line with `ssh-keyscan` and compare it with the fingerprints of the git host. Then the user saves the line in that variable. If the variable is empty, the action cannot detect a false host.
+- Only the user knows the manifest repository, the YAML file, and the yq path. If the request does not give all three, ask for them before you write the workflow. Do not write a placeholder or a guessed value.
+- Required inputs: `repository` (`owner/repo`, for example `org/manifests`), `ssh-key` (deploy key from `secrets.*`), `file` (YAML file), `path` (yq path, for example `.image.tag`).
+- The manifest repository must be on the GitHub instance of the workflow. If the user gives an SSH URL such as `git@github.com:org/manifests.git`, write `org/manifests`. If it is on another host (for example GitLab), tell the user that this action cannot use it.
+- Optional inputs: `known-hosts` (host key lines, only for a GitHub Enterprise Server), `branch` (default `main`), `tag`.
+- Leave out `known-hosts` for github.com. Only a GitHub Enterprise Server needs it. Then take it from a variable, for example `${{ vars.MANIFESTS_KNOWN_HOSTS }}`, and do not write a host key from memory.
 - Leave `tag` empty to use the immutable tag of `common/docker-build-push` (`X.Y.Z` or `<branch>-<sha7>`). Do not pass `latest`.
 - If one workflow deploys staging on a branch push and production on a release, select the file from the event. For example, the user gives `apps/web/staging/values.yaml` and `apps/web/production/values.yaml`. Then write `file: apps/web/${{ github.event_name == 'release' && 'production' || 'staging' }}/values.yaml`.
 - If the workflow sends a Telegram notification, use a `common/telegram-notify` step after this action, not the `telegram-*` inputs of `deploy/deploy-fe`. Then the message goes out after the manifest update.

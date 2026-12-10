@@ -26,10 +26,13 @@ setup() {
   git -C "$work" push -q origin main
 }
 
-# run [VAR=value...]: runs the script with the default inputs, and prints stdout+stderr.
+# run [VAR=value...]: clones the remote as actions/checkout does (one branch, depth 1), then runs the script
+# in the clone with the default inputs, and prints stdout+stderr. GIT_TEMPLATE_DIR in the arguments reaches the clone.
 run() {
-  env REPOSITORY="file://$remote" BRANCH=main FILE=values.yaml YQ_PATH=.image.tag TAG=1.4.0 \
-    SOURCE=org/web@abcdef1234567890 SSH_KEY='' KNOWN_HOSTS='' "$@" bash "$script" 2>&1
+  local clone; clone=$(mktemp -d "$tmp/clone.XXXXXX")
+  # shellcheck disable=SC2016 # The inner bash expands $BRANCH, after env applies the arguments.
+  env BRANCH=main FILE=values.yaml YQ_PATH=.image.tag TAG=1.4.0 SOURCE=org/web@abcdef1234567890 "$@" \
+    bash -c 'git clone -q --depth 1 --branch "$BRANCH" "file://$1" "$2" && DIR=$2 bash "$3"' _ "$remote" "$clone" "$script" 2>&1
 }
 
 # seed <yaml>: commits values.yaml with this content to main of the remote.
@@ -123,7 +126,6 @@ expect_fail "an escape in the value" "plain or quoted" 'image:
 expect_fail "an alias at the path" "alias" "base: &b 1.0.0
 image:
   tag: *b"
-expect_fail "no ssh-key for an SSH URL" "ssh-key is required" "$values" REPOSITORY=git@example.test:org/manifests.git
 expect_fail "more than one YAML document" "one YAML document" "$values
 ---
 $values"
@@ -161,53 +163,6 @@ expect_fail "an empty tag at a release that is not vX.Y.Z" "vX.Y.Z" "$values" TA
 fake="$root/fake-yq"; mkdir "$fake"
 printf '#!/bin/sh\necho "yq 3.4.3"\n' > "$fake/yq"; chmod +x "$fake/yq"
 expect_fail "a yq that is not mikefarah v4" "mikefarah yq v4" "$values" PATH="$fake:$PATH"
-
-# SSH: a fake ssh-keyscan and a fake ssh record their arguments. The fake ssh also copies the key and
-# known_hosts it gets, then fails, so the clone stops there.
-fake_ssh() {
-  setup
-  bin="$tmp/bin"; mkdir -p "$bin"
-  cat > "$bin/ssh-keyscan" <<FAKE
-#!/usr/bin/env bash
-echo "\$*" > "$tmp/keyscan-args"
-echo "example.test ssh-ed25519 SCANNEDKEY"
-FAKE
-  cat > "$bin/ssh" <<FAKE
-#!/usr/bin/env bash
-echo "\$*" > "$tmp/ssh-args"
-while [ \$# -gt 0 ]; do
-  case "\$1" in
-    -i) cp "\$2" "$tmp/ssh-key"; shift ;;
-    -o) case "\$2" in UserKnownHostsFile=*) cp "\${2#UserKnownHostsFile=}" "$tmp/ssh-known-hosts" ;; esac; shift ;;
-  esac
-  shift
-done
-exit 1
-FAKE
-  chmod +x "$bin/ssh-keyscan" "$bin/ssh"
-}
-
-fake_ssh
-out=$(run PATH="$bin:$PATH" REPOSITORY=ssh://git@example.test:2222/org/manifests.git SSH_KEY='KEY-LINE-1
-KEY-LINE-2')
-if [ "$(cat "$tmp/keyscan-args" 2> /dev/null)" = "-p 2222 example.test" ] && [[ "$out" == *"::warning::"*"ssh-keyscan"* ]] \
-  && [ "$(cat "$tmp/ssh-known-hosts")" = "example.test ssh-ed25519 SCANNEDKEY" ] \
-  && [ "$(cat "$tmp/ssh-key")" = "KEY-LINE-1
-KEY-LINE-2" ] && [ "$(tail -c 1 "$tmp/ssh-key" | od -An -c | tr -d ' ')" = '\n' ] \
-  && [[ "$(cat "$tmp/ssh-args")" == *"StrictHostKeyChecking=yes"* ]]; then
-  ok "ssh:// URL with a port and no known-hosts: ssh-keyscan with a warning, key ends with a newline"
-else
-  bad "ssh:// URL without known-hosts" "keyscan '$(cat "$tmp/keyscan-args" 2> /dev/null)', ssh '$(cat "$tmp/ssh-args" 2> /dev/null)': $out"
-fi
-
-fake_ssh
-out=$(run PATH="$bin:$PATH" REPOSITORY=git@example.test:org/manifests.git SSH_KEY=KEY KNOWN_HOSTS='example.test ssh-ed25519 PINNED')
-if [ ! -e "$tmp/keyscan-args" ] && [[ "$out" != *"::warning::"* ]] \
-  && [ "$(cat "$tmp/ssh-known-hosts" 2> /dev/null)" = "example.test ssh-ed25519 PINNED" ]; then
-  ok "scp-like URL with known-hosts: no ssh-keyscan, the pinned key is used"
-else
-  bad "scp-like URL with known-hosts" "ssh '$(cat "$tmp/ssh-args" 2> /dev/null)': $out"
-fi
 
 race 1; before=$(commits)
 if out=$(run GIT_TEMPLATE_DIR="$tmp/template"); then

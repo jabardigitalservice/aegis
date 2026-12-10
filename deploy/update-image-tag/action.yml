@@ -1,15 +1,15 @@
 name: Update image tag
-description: Sets the image tag at one yq path in one YAML file of a manifest repository, then commits and pushes over SSH with a deploy key.
+description: Sets the image tag at one yq path in one YAML file of a manifest repository, then commits and pushes with a deploy key.
 
 inputs:
   repository:
-    description: SSH URL of the manifest repository, for example git@github.com:org/manifests.git.
+    description: The manifest repository as owner/repo, on the GitHub instance that runs the workflow, for example org/manifests.
     required: true
   ssh-key:
     description: Private deploy key with write access to the manifest repository.
     required: true
   known-hosts:
-    description: Host key line of the git server, in known_hosts format. Leave empty to get it with ssh-keyscan, which cannot detect a false host.
+    description: Host key lines in known_hosts format. Only a GitHub Enterprise Server needs them. Leave empty for github.com, whose keys are built in.
     required: false
     default: ''
   branch:
@@ -30,11 +30,34 @@ inputs:
 runs:
   using: composite
   steps:
+    # Without a deploy key, actions/checkout clones with the token of the workflow, which cannot push to another repository.
+    - if: inputs.ssh-key == ''
+      shell: bash
+      run: |
+        echo "::error::ssh-key is required. Set it to a deploy key with write access to the manifest repository."
+        exit 1
+
+    # actions/checkout clones only into the workspace. A new folder for each call lets one job call this action more than once.
+    - id: folder
+      shell: bash
+      run: |
+        dir=$(mktemp -d "$GITHUB_WORKSPACE/.aegis-update-image-tag.XXXXXX")
+        echo "name=${dir#"$GITHUB_WORKSPACE"/}" >> "$GITHUB_OUTPUT"
+
+    # persist-credentials keeps the deploy key in the clone for the push and for the fetch of the retry.
+    - uses: actions/checkout@v7
+      with:
+        repository: ${{ inputs.repository }}
+        ref: ${{ inputs.branch }}
+        ssh-key: ${{ inputs.ssh-key }}
+        ssh-known-hosts: ${{ inputs.known-hosts }}
+        path: ${{ steps.folder.outputs.name }}
+        fetch-depth: 1
+        persist-credentials: true
+
     - shell: bash
       env:
-        REPOSITORY: ${{ inputs.repository }}
-        SSH_KEY: ${{ inputs.ssh-key }}
-        KNOWN_HOSTS: ${{ inputs.known-hosts }}
+        DIR: ${{ github.workspace }}/${{ steps.folder.outputs.name }}
         BRANCH: ${{ inputs.branch }}
         FILE: ${{ inputs.file }}
         YQ_PATH: ${{ inputs.path }}
@@ -44,3 +67,10 @@ runs:
         REF_NAME: ${{ github.ref_name }}
         SHA: ${{ github.sha }}
       run: bash "$GITHUB_ACTION_PATH/update-image-tag.sh"
+
+    # Also after an error: the post step of actions/checkout does not remove the key files once the folder is gone.
+    - if: always() && steps.folder.outputs.name != ''
+      shell: bash
+      env:
+        DIR: ${{ github.workspace }}/${{ steps.folder.outputs.name }}
+      run: bash "$GITHUB_ACTION_PATH/cleanup.sh"
