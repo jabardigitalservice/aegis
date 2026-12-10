@@ -2,7 +2,7 @@
 # Sets one yq path in one YAML file of the manifest repository to the image tag, then commits and pushes.
 # update-image-tag.sh edit: checks the facts of yq-facts.sh and writes the tag. Sets the output changed.
 # update-image-tag.sh push: checks the facts after the edit, then commits and pushes.
-# Env: DIR (a clone of the manifest repository from actions/checkout, with the key for the push), BRANCH, FILE, YQ_PATH,
+# Env: DIR (a clone of the manifest repository from clone.sh, with the SSH command for the push), BRANCH, FILE, YQ_PATH,
 # TAG, FACTS (the output of yq-facts.sh), GITHUB_OUTPUT (edit), SOURCE (push: repository@sha for the commit message).
 set -euo pipefail
 
@@ -139,6 +139,8 @@ push() {
   die "The push to $BRANCH was rejected after 3 attempts."
 }
 
+# A GIT_SSH_COMMAND or GIT_SSH of the caller replaces the SSH command of the clone, and with it the deploy key.
+unset GIT_SSH_COMMAND GIT_SSH
 cd "$DIR"
 case "${1:-}" in
   edit) edit ;;

@@ -2,14 +2,18 @@ name: Update image tag
 description: Sets the image tag at one yq path in one YAML file of a manifest repository, then commits and pushes with a deploy key.
 
 inputs:
+  host:
+    description: SSH host of the git server. Leave empty for gitlab.com.
+    required: false
+    default: ''
   repository:
-    description: The manifest repository as owner/repo, on the GitHub instance that runs the workflow, for example org/manifests.
+    description: Project path of the manifest repository on the host, with subgroups, for example group/manifests.
     required: true
   ssh-key:
     description: Private deploy key with write access to the manifest repository.
     required: true
   known-hosts:
-    description: Host key lines in known_hosts format. Only a GitHub Enterprise Server needs them. Leave empty for github.com, whose keys are built in.
+    description: Host key lines of the host in known_hosts format. Leave empty for gitlab.com and github.com, whose keys are built in.
     required: false
     default: ''
   branch:
@@ -30,7 +34,7 @@ inputs:
 runs:
   using: composite
   steps:
-    # Without a deploy key, actions/checkout clones with the token of the workflow, which cannot push to another repository.
+    # The action clones and pushes only with the deploy key.
     - if: inputs.ssh-key == ''
       shell: bash
       run: |
@@ -46,16 +50,15 @@ runs:
         SHA: ${{ github.sha }}
       run: bash "$GITHUB_ACTION_PATH/prepare.sh"
 
-    # persist-credentials keeps the deploy key in the clone for the push and for the fetch of the retry.
-    - uses: actions/checkout@v7
-      with:
-        repository: ${{ inputs.repository }}
-        ref: ${{ inputs.branch }}
-        ssh-key: ${{ inputs.ssh-key }}
-        ssh-known-hosts: ${{ inputs.known-hosts }}
-        path: ${{ steps.prepare.outputs.folder }}
-        fetch-depth: 1
-        persist-credentials: true
+    - shell: bash
+      env:
+        HOST: ${{ inputs.host }}
+        REPOSITORY: ${{ inputs.repository }}
+        SSH_KEY: ${{ inputs.ssh-key }}
+        KNOWN_HOSTS: ${{ inputs.known-hosts }}
+        BRANCH: ${{ inputs.branch }}
+        DIR: ${{ github.workspace }}/${{ steps.prepare.outputs.folder }}
+      run: bash "$GITHUB_ACTION_PATH/clone.sh"
 
     # The yq container runs in the workspace. The inputs go in as environment variables, never into cmd, so they stay data.
     - id: facts
@@ -105,7 +108,7 @@ runs:
         SOURCE: ${{ github.repository }}@${{ github.sha }}
       run: bash "$GITHUB_ACTION_PATH/update-image-tag.sh" push
 
-    # Also after an error: the post step of actions/checkout does not remove the key files once the folder is gone.
+    # Also after an error, so that no clone and no key stays on the runner.
     - if: always() && steps.prepare.outputs.folder != ''
       shell: bash
       env:

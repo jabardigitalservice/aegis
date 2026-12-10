@@ -18,7 +18,7 @@ fi
 # A line break in the tag would add other outputs of this step.
 [[ "$TAG" != *$'\n'* ]] || die "The tag must be one line."
 
-# actions/checkout clones only into the workspace. A new folder for each call lets one job call this action more than once.
+# The yq container sees only the workspace, so the clone goes there. A new folder for each call lets one job call this action more than once.
 folder=$(mktemp -d "$GITHUB_WORKSPACE/.aegis-update-image-tag.XXXXXX")
 
 # The yq container sees only the workspace, not the files of this action. So the yq steps get the script as text.

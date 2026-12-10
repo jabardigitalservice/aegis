@@ -1,0 +1,11 @@
+#!/bin/sh
+# Stands in for ssh in the tests of deploy/update-image-tag. It writes its arguments to FAKE_SSH_LOG, if set. Then it runs
+# the git command of the last argument on a local bare repository: '/group/project.git' becomes FAKE_SSH_ROOT/group/project.git.
+# Env: FAKE_SSH_ROOT, FAKE_SSH_LOG (optional).
+if [ -n "${FAKE_SSH_LOG:-}" ]; then printf '%s\n' "$*" >> "$FAKE_SSH_LOG"; fi
+for command; do :; done
+case "$command" in
+  "git-upload-pack '/"* | "git-receive-pack '/"*) ;;
+  *) echo "fake ssh: unexpected command: $command" >&2; exit 1 ;;
+esac
+exec sh -c "${command%% *} '$FAKE_SSH_ROOT/${command#*\'/}"
