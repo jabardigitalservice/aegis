@@ -1,4 +1,4 @@
-// Build tiruan: env dari step pemanggil harus sampai ke sini dan masuk ke hasil build.
+// Fake build: the env from the calling step must reach this script and go into the build output.
 const fs = require('fs');
 const isNumber = require('is-number');
 

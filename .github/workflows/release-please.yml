@@ -12,12 +12,12 @@ jobs:
   release-please:
     runs-on: ubuntu-latest
     steps:
-      # Membuka/memperbarui PR rilis; saat PR rilis di-merge, membuat tag vX.Y.Z dan GitHub Release.
+      # Opens or updates the release PR. When the release PR is merged, it creates the vX.Y.Z tag and the GitHub Release.
       - id: release
         uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848  # v5.0.1
       - uses: actions/checkout@v7
         if: steps.release.outputs.release_created == 'true'
-      - name: Pindahkan tag major ke commit rilis
+      - name: Move the major tag to the release commit
         if: steps.release.outputs.release_created == 'true'
         env:
           TAG: ${{ steps.release.outputs.tag_name }}
@@ -25,7 +25,7 @@ jobs:
         run: |
           major=$(bash .github/scripts/major-tag.sh "$TAG")
           if [ -z "$major" ]; then
-            echo "Tag $TAG bukan vX.Y.Z: tag major tidak dipindah"
+            echo "Tag $TAG is not vX.Y.Z. The major tag stays where it is."
             exit 0
           fi
           git fetch --depth=1 origin "$SHA"

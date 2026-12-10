@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Tolak domain internal (digitalservice dan jabarprov, termasuk subdomain) di file ter-track. File biner (-I) tidak diperiksa.
-# Titik di pola di-escape supaya skrip ini tidak menandai dirinya sendiri.
+# Rejects internal domains (digitalservice and jabarprov, with subdomains) in tracked files. The check skips binary files (-I).
+# The dots in the pattern are escaped, so this script does not flag itself.
 git grep -nIiE 'digitalservice\.id|jabarprov\.go\.id'
 case $? in
-  0) echo "Domain internal ditemukan di baris di atas: ganti dengan contoh netral, mis. registry.example.com." >&2; exit 1 ;;
+  0) echo "Internal domain found on the lines above. Replace it with a neutral example, such as registry.example.com." >&2; exit 1 ;;
   1) exit 0 ;;
-  *) echo "git grep gagal: penjaga domain internal tidak bisa memeriksa." >&2; exit 2 ;;
+  *) echo "git grep failed. The internal domain check cannot examine the files." >&2; exit 2 ;;
 esac

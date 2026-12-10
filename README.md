@@ -1,32 +1,32 @@
-<p align="center"><img src="assets/logo.png" alt="Aegis: composite workflows untuk GitHub Actions CI/CD" width="240"></p>
+<p align="center"><img src="assets/logo.png" alt="Aegis: composite workflows for GitHub Actions CI/CD" width="240"></p>
 
 # Aegis
 
-Kumpulan composite action GitHub Actions untuk CI/CD, dikelompokkan per domain.
+Aegis is a set of GitHub Actions composite actions for CI/CD, grouped by domain.
 
-## Cara pakai
+## Usage
 
-Panggil action dengan path foldernya dan tag versi major:
+Call an action with its folder path and the major version tag:
 
 ```yaml
 - uses: jabardigitalservice/aegis/fe/setup-node-cache@v1
 ```
 
-`@v1` selalu menunjuk rilis `v1.x.y` terbaru. Pin ke tag penuh (mis. `@v1.0.0`) atau SHA commit jika butuh build yang tidak berubah.
+`@v1` always points to the latest `v1.x.y` release. If you need a build that does not change, pin a full tag (for example `@v1.0.0`) or a commit SHA.
 
-## Pakai dengan AI agent
+## Use with an AI agent
 
-Repo ini juga berisi skill `aegis` (`skills/aegis/SKILL.md`) supaya AI agent di repo lain memakai action Aegis saat menulis workflow, alih-alih menulis ulang langkahnya. Repo ini private, jadi setiap cara di bawah butuh akses git (SSH atau `gh auth login`) ke `jabardigitalservice/aegis`.
+This repository also contains the `aegis` skill (`skills/aegis/SKILL.md`). With the skill, an AI agent in another repository writes workflows that call the Aegis actions. It does not write the steps again. This repository is private. Each method below needs git access (SSH or `gh auth login`) to `jabardigitalservice/aegis`.
 
-**Claude Code**, per orang (Claude Code 2.1.275 ke atas):
+Claude Code, per person (Claude Code 2.1.275 or later):
 
 ```
 /plugin install aegis --marketplace jabardigitalservice/aegis
 ```
 
-Versi lebih lama: `claude plugin marketplace add jabardigitalservice/aegis`, lalu `claude plugin install aegis@aegis`.
+For older versions, run `claude plugin marketplace add jabardigitalservice/aegis`, then `claude plugin install aegis@aegis`.
 
-**Claude Code**, untuk semua anggota tim di sebuah repo: tambahkan ke `.claude/settings.json` repo itu, lalu commit.
+Claude Code, for all team members in a repository: add this to `.claude/settings.json` in that repository, then commit it.
 
 ```json
 {
@@ -37,59 +37,59 @@ Versi lebih lama: `claude plugin marketplace add jabardigitalservice/aegis`, lal
 }
 ```
 
-**Codex**:
+Codex:
 
 ```bash
 codex plugin marketplace add jabardigitalservice/aegis
 codex plugin add aegis@aegis
 ```
 
-**GitHub Copilot**:
+GitHub Copilot:
 
 ```bash
 copilot plugin marketplace add jabardigitalservice/aegis
 copilot plugin install aegis@aegis
 ```
 
-**Gemini CLI**:
+Gemini CLI:
 
 ```bash
 gemini skills install https://github.com/jabardigitalservice/aegis.git --path skills
 ```
 
-**Agent lain** (Cursor, OpenCode, Windsurf, dll.):
+Other agents (Cursor, OpenCode, Windsurf, and so on):
 
 ```bash
 npx skills@latest add jabardigitalservice/aegis -a <agent>
 ```
 
-Update di Claude Code: `claude plugin update aegis@aegis`. Di agent lain, jalankan ulang perintah pasangnya.
+To update in Claude Code, run `claude plugin update aegis@aegis`. In other agents, run the install command again.
 
-Di Claude Code, isi plugin diambil dari tag `v1`, bukan dari `main`. Skill dan action selalu satu versi, dan entri indeks untuk action baru sampai ke pemakai pada rilis berikutnya. Agent lain membaca branch default, jadi skill-nya bisa menyebut action yang belum dirilis.
+In Claude Code, the plugin content comes from the `v1` tag, not from `main`. The skill and the actions always have the same version. An index entry for a new action reaches users with the next release. Other agents read the default branch, so their skill can name an action that is not released yet.
 
-## Daftar action
+## Actions
 
-| Action | Fungsi |
+| Action | Purpose |
 | --- | --- |
-| [`fe/setup-node-cache`](#fesetup-node-cache) | Menyiapkan Node.js, cache dependency, dan install dari lockfile |
-| [`common/docker-build-push`](#commondocker-build-push) | Build image Docker dengan cache layer, lalu push semua tag ke registry |
-| [`common/telegram-notify`](#commontelegram-notify) | Mengirim notifikasi deploy format JSA ke Telegram |
-| [`deploy/deploy-fe`](#deploydeploy-fe) | Setup Node, build frontend, build dan push image, lalu notifikasi Telegram (opsional) dalam satu step |
+| [`fe/setup-node-cache`](#fesetup-node-cache) | Sets up Node.js and the dependency cache, then installs from the lockfile |
+| [`common/docker-build-push`](#commondocker-build-push) | Builds a Docker image with a layer cache, then pushes all tags to the registry |
+| [`common/telegram-notify`](#commontelegram-notify) | Sends a JSA-format deploy notification to Telegram |
+| [`deploy/deploy-fe`](#deploydeploy-fe) | Sets up Node, builds the frontend, builds and pushes the image, and optionally sends a Telegram notification, in one step |
 
 ### fe/setup-node-cache
 
-Mendeteksi package manager dari lockfile (`pnpm-lock.yaml` → pnpm, `package-lock.json` → npm), menyiapkan Node.js, memulihkan cache dependency, lalu menjalankan `pnpm install --frozen-lockfile` atau `npm ci`.
+The action finds the package manager from the lockfile (`pnpm-lock.yaml` → pnpm, `package-lock.json` → npm). It sets up Node.js, restores the dependency cache, then runs `pnpm install --frozen-lockfile` or `npm ci`.
 
-Proyek pnpm wajib punya field `packageManager` di `package.json`, mis. `"packageManager": "pnpm@10.30.1"`.
+A pnpm project must have the `packageManager` field in `package.json`, for example `"packageManager": "pnpm@10.30.1"`.
 
-| Input | Default | Keterangan |
+| Input | Default | Description |
 | --- | --- | --- |
-| `node-version` | `lts/*` | Versi Node.js, mis. `22`, `22.11.0`, atau `lts/*` |
-| `working-directory` | `.` | Folder yang berisi `package.json` dan lockfile |
+| `node-version` | `lts/*` | Node.js version, for example `22`, `22.11.0`, or `lts/*` |
+| `working-directory` | `.` | Folder that contains `package.json` and the lockfile |
 
-| Output | Keterangan |
+| Output | Description |
 | --- | --- |
-| `cache-hit` | `true` jika cache dependency ditemukan |
+| `cache-hit` | `true` for a dependency cache hit |
 
 ```yaml
 steps:
@@ -102,31 +102,31 @@ steps:
 
 ### common/docker-build-push
 
-Membangun image dari Dockerfile, menyimpan cache layer di registry (`<registry>/<image>:buildcache`), lalu mem-push semua tag. Base image selalu di-pull ulang. Image di-load ke Docker lokal dulu baru di-push, jadi jika build gagal tidak ada tag yang ter-push. Bisa dipakai di runner self-hosted yang punya Docker.
+The action builds an image from a Dockerfile, keeps the layer cache in the registry (`<registry>/<image>:buildcache`), then pushes all tags. It always pulls the base image again. The image goes into the local Docker first and is pushed after that. If the build fails, no tag is pushed. You can use the action on a self-hosted runner that has Docker.
 
-Tag ditentukan dari event:
+The event sets the tags:
 
-| Event | Tag |
+| Event | Tags |
 | --- | --- |
-| Release `vX.Y.Z` | `X.Y.Z` dan `latest` |
-| Release dengan tag di luar format `vX.Y.Z` | job gagal |
-| Push branch (dan event lain) | `<branch>-<sha 7 karakter>` dan `<branch>-latest`; karakter di luar `A-Za-z0-9_.-` di nama branch diganti `-` |
+| Release `vX.Y.Z` | `X.Y.Z` and `latest` |
+| Release with a tag that is not `vX.Y.Z` | the job fails |
+| Branch push (and other events) | `<branch>-<7-character sha>` and `<branch>-latest`. Characters in the branch name other than `A-Za-z0-9_.-` become `-` |
 
-| Input | Default | Keterangan |
+| Input | Default | Description |
 | --- | --- | --- |
-| `registry` | wajib | Host registry, mis. `registry.example.com` |
-| `image` | wajib | Nama image tanpa host registry, mis. `proyek/app`; action gagal jika diawali host registry |
-| `username` | wajib | Username registry |
-| `password` | wajib | Password atau token registry |
+| `registry` | required | Registry host, for example `registry.example.com` |
+| `image` | required | Image name without the registry host, for example `project/app`. A name that starts with the registry host makes the action fail |
+| `username` | required | Registry username |
+| `password` | required | Registry password or token |
 | `context` | `.` | Build context |
-| `file` | `''` | Path Dockerfile; kosong berarti `Dockerfile` di dalam context |
-| `driver-opts` | `''` | Opsi driver buildx, mis. `network=host` untuk registry di localhost |
+| `file` | `''` | Path of the Dockerfile. Empty means the `Dockerfile` in the context |
+| `driver-opts` | `''` | Options for the buildx driver, for example `network=host` for a registry on localhost |
 
-| Output | Keterangan |
+| Output | Description |
 | --- | --- |
-| `tags` | Daftar tag yang di-push, dipisah koma |
+| `tags` | The pushed tags, comma-separated |
 
-Contoh workflow: staging di-build saat push ke branch `staging`, production saat release dipublikasikan.
+Example workflow: a push to the `staging` branch builds staging. A published release builds production.
 
 ```yaml
 name: Build & push image
@@ -150,35 +150,35 @@ jobs:
     environment: ${{ github.event_name == 'release' && 'production' || 'staging' }}
     steps:
       - uses: actions/checkout@v7
-      # Build aplikasi (mis. Flutter web) di sini, sebelum image dibangun.
+      # Build the application (for example Flutter web) here, before the image build.
       - uses: jabardigitalservice/aegis/common/docker-build-push@v1
         with:
           registry: registry.example.com
-          image: <proyek>/<image>
+          image: <project>/<image>
           username: ${{ secrets.HARBOR_USERNAME }}
           password: ${{ secrets.HARBOR_PASSWORD }}
 ```
 
 ### common/telegram-notify
 
-Mengirim notifikasi deploy ke chat atau topik Telegram lewat [`appleboy/telegram-action`](https://github.com/appleboy/telegram-action), dengan format HTML tetap:
+The action sends a deploy notification to a Telegram chat or topic with [`appleboy/telegram-action`](https://github.com/appleboy/telegram-action). The HTML format is fixed:
 
 ```
 Update to <environment>!!!
 <actor> has updated <service>.
 
-See update: https://github.com/<repo>/commit/<sha 7 karakter>
+See update: https://github.com/<repo>/commit/<7-character sha>
 ```
 
-Environment default-nya `production` saat release dan nama branch saat push. Environment, actor, dan nama service di-escape untuk HTML. Step gagal jika Telegram menolak pesan (mis. token atau chat ID salah). Action ini berjalan sebagai container Docker, jadi butuh runner Linux yang punya Docker.
+The default environment is `production` for a release and the branch name for a push. The action escapes the environment, the actor, and the service name for HTML. If Telegram rejects the message (for example, for a wrong token or chat ID), the step fails. The action runs as a Docker container, so it needs a Linux runner with Docker.
 
-| Input | Default | Keterangan |
+| Input | Default | Description |
 | --- | --- | --- |
-| `token` | wajib | Token bot Telegram |
-| `to` | wajib | Chat ID tujuan |
-| `service` | wajib | Nama service di pesan, mis. `REALTIME services` |
-| `topic-id` | `''` | ID topik (`message_thread_id`) di grup forum |
-| `environment` | `''` | Environment di pesan; kosong berarti `production` saat release atau nama branch saat push |
+| `token` | required | Telegram bot token |
+| `to` | required | Target chat ID |
+| `service` | required | Service name in the message, for example `REALTIME services` |
+| `topic-id` | `''` | Topic ID (`message_thread_id`) in a forum group |
+| `environment` | `''` | Environment in the message. Empty means `production` for a release, or the branch name for a push |
 
 ```yaml
 - uses: jabardigitalservice/aegis/common/telegram-notify@v1
@@ -191,42 +191,42 @@ Environment default-nya `production` saat release dan nama branch saat push. Env
 
 ### deploy/deploy-fe
 
-Gabungan `fe/setup-node-cache` dan `common/docker-build-push` dalam satu step: menyiapkan Node dan dependency, menjalankan script build dengan package manager proyek (`npm run build` atau `pnpm run build`), lalu membangun dan mem-push image. Dockerfile proyek bertugas menyalin hasil build ke image. Aturan tag sama dengan `common/docker-build-push`.
+This action joins `fe/setup-node-cache` and `common/docker-build-push` in one step. It sets up Node and the dependencies, and runs the build script with the package manager of the project (`npm run build` or `pnpm run build`). Then it builds and pushes the image. The Dockerfile of the project copies the build output into the image. The tag rules are the same as for `common/docker-build-push`.
 
-Env yang dibutuhkan saat build (mis. `VITE_API_URL`) diberikan lewat `env:` di step ini. Action di dalamnya dipanggil pada versi yang sama dengan `deploy-fe` itu sendiri.
+Give the env that the build needs (for example `VITE_API_URL`) with `env:` on this step. The actions inside are called at the same version as `deploy-fe`.
 
-Bila `telegram-token` diisi, `deploy-fe` mengirim notifikasi deploy lewat [`common/telegram-notify`](#commontelegram-notify) setelah image berhasil di-push, dengan format dan aturan environment action itu. `telegram-to` wajib bila `telegram-token` diisi (dicek sebelum build), dan notifikasi butuh runner Linux dengan Docker. Tanpa `telegram-token`, notifikasi dilewati.
+If `telegram-token` has a value, `deploy-fe` sends a deploy notification with [`common/telegram-notify`](#commontelegram-notify) after a successful image push. The format and the environment rule are the same as for that action. If `telegram-token` has a value, `telegram-to` is required, and the action examines it before the build. The notification needs a Linux runner with Docker. Without `telegram-token`, the action skips the notification.
 
-| Input | Default | Keterangan |
+| Input | Default | Description |
 | --- | --- | --- |
-| `registry` | wajib | Host registry, mis. `registry.example.com` |
-| `image` | wajib | Nama image tanpa host registry, mis. `proyek/app` |
-| `username` | wajib | Username registry |
-| `password` | wajib | Password atau token registry |
-| `node-version` | `lts/*` | Versi Node.js |
-| `working-directory` | `.` | Folder yang berisi `package.json` dan lockfile |
-| `build-script` | `build` | Nama script build di `package.json` |
-| `context` | `''` | Build context Docker; kosong berarti `working-directory` |
-| `file` | `''` | Path Dockerfile; kosong berarti `Dockerfile` di dalam context |
-| `driver-opts` | `''` | Opsi driver buildx |
-| `telegram-token` | `''` | Token bot Telegram; kosong berarti tanpa notifikasi |
-| `telegram-to` | `''` | Chat ID Telegram tujuan |
-| `telegram-topic-id` | `''` | ID topik di grup forum; kosong untuk chat biasa |
-| `telegram-service` | `''` | Nama service di pesan; kosong berarti nama repo |
+| `registry` | required | Registry host, for example `registry.example.com` |
+| `image` | required | Image name without the registry host, for example `project/app` |
+| `username` | required | Registry username |
+| `password` | required | Registry password or token |
+| `node-version` | `lts/*` | Node.js version |
+| `working-directory` | `.` | Folder that contains `package.json` and the lockfile |
+| `build-script` | `build` | Name of the build script in `package.json` |
+| `context` | `''` | Docker build context. Empty means `working-directory` |
+| `file` | `''` | Path of the Dockerfile. Empty means the `Dockerfile` in the context |
+| `driver-opts` | `''` | Options for the buildx driver |
+| `telegram-token` | `''` | Telegram bot token. Empty means no notification |
+| `telegram-to` | `''` | Target Telegram chat ID |
+| `telegram-topic-id` | `''` | Topic ID in a forum group. Empty means a normal chat |
+| `telegram-service` | `''` | Service name in the message. Empty means the repository name |
 
-| Output | Keterangan |
+| Output | Description |
 | --- | --- |
-| `tags` | Daftar tag yang di-push, dipisah koma |
-| `cache-hit` | `true` jika cache dependency ditemukan |
+| `tags` | The pushed tags, comma-separated |
+| `cache-hit` | `true` for a dependency cache hit |
 
-Contoh Dockerfile yang menyajikan hasil build `dist/` dengan nginx:
+Example Dockerfile that serves the `dist/` build output with nginx:
 
 ```dockerfile
 FROM nginx:1.31-alpine
 COPY dist/ /usr/share/nginx/html/
 ```
 
-Contoh workflow: staging saat push ke branch `staging`, production saat release dipublikasikan.
+Example workflow: a push to the `staging` branch deploys staging. A published release deploys production.
 
 ```yaml
 name: Deploy FE
@@ -255,7 +255,7 @@ jobs:
           VITE_API_URL: ${{ vars.API_URL }}
         with:
           registry: registry.example.com
-          image: <proyek>/<image>
+          image: <project>/<image>
           username: ${{ secrets.HARBOR_USERNAME }}
           password: ${{ secrets.HARBOR_PASSWORD }}
           node-version: 22
@@ -264,25 +264,28 @@ jobs:
           telegram-topic-id: ${{ secrets.TELEGRAM_TOPIC_ID }}
 ```
 
-## Menambah action baru
+## Add a new action
 
-1. Buat folder `<domain>/<nama-action>/` berisi `action.yml` dengan `name`, `description`, serta deskripsi tiap input dan output.
-2. Tambah job uji `test-<domain>-<nama-action>` di `.github/workflows/validate-actions.yml` yang menjalankan action itu terhadap proyek contoh di `tests/fixtures/`.
-3. Logika shell yang bercabang taruh di script `.sh` di folder action, dengan tes di `tests/<domain>/<nama-action>/` yang dijalankan job uji. Semua file `.sh` dicek shellcheck di CI.
-4. Pin action pihak ketiga (di luar `actions/*`) ke SHA commit, dengan komentar versinya, mis. `pnpm/action-setup@<sha>  # v6.1.1`. Action Aegis lain dipanggil lewat `jabardigitalservice/aegis/<domain>/<action>@vX.Y.Z  # x-release-please-version` (path lokal di composite action menunjuk ke repo pemakai), dan file `action.yml`-nya didaftarkan di `extra-files` pada `release-please-config.json` agar versinya ikut naik saat rilis.
-5. Tambah bagian di README ini: fungsi, tabel input/output, dan contoh pemakaian.
-6. Tambah action ke indeks di `skills/aegis/SKILL.md` (kapan dipakai, input wajib, hal yang tidak terlihat di `action.yml`), `version` di `.claude-plugin/plugin.json` naik otomatis saat rilis, sehingga pemakai plugin mendapat indeks baru.
+1. Make a folder `<domain>/<action-name>/` with an `action.yml`. Give it a `name`, a `description`, and a description for each input and output.
+2. Add a test job `test-<domain>-<action-name>` in `.github/workflows/validate-actions.yml`. The job runs the action against an example project in `tests/fixtures/`.
+3. Put shell logic with branches in a `.sh` script in the action folder. Put its tests in `tests/<domain>/<action-name>/`, and run them from the test job. CI runs shellcheck on all `.sh` files.
+4. Pin third-party actions (other than `actions/*`) to a commit SHA with a version comment, for example `pnpm/action-setup@<sha>  # v6.1.1`.
+5. Call other Aegis actions with `jabardigitalservice/aegis/<domain>/<action>@vX.Y.Z  # x-release-please-version`, because a local path in a composite action points to the caller repository. Add the `action.yml` to `extra-files` in `release-please-config.json`, so that its version increases automatically at each release.
+6. Add a section to this README: the purpose, the input and output tables, and a usage example.
+7. Add the action to the index in `skills/aegis/SKILL.md`: when to use it, the required inputs, and the facts that `action.yml` does not show. The `version` in `.claude-plugin/plugin.json` increases automatically at each release, so plugin users get the new index.
 
-Setiap PR menjalankan yamllint, actionlint, cek domain internal, dan semua job uji. Contoh host di dokumentasi dan input memakai `registry.example.com`, bukan domain internal.
+Write all repository content in English: documentation, action descriptions, script messages, comments, test names, and commit messages. The only exception is the older entries in `CHANGELOG.md`, which keep their original language.
 
-## Rilis
+Each PR runs yamllint, actionlint, the internal domain check, and all test jobs. Example hosts in the documentation and inputs use `registry.example.com`, not an internal domain.
 
-Rilis diatur [release-please](https://github.com/googleapis/release-please) lewat workflow `.github/workflows/release-please.yml`:
+## Releases
 
-1. Tulis commit (atau judul PR, jika squash merge) ke `main` dengan format [Conventional Commits](https://www.conventionalcommits.org/): `fix:` menaikkan patch, `feat:` menaikkan minor, `feat!:` atau footer `BREAKING CHANGE:` menaikkan major.
-2. Setiap push ke `main`, release-please membuka atau memperbarui PR rilis berisi versi berikutnya, `CHANGELOG.md`, dan `version` di `.claude-plugin/plugin.json`.
-3. Merge PR rilis: tag `vX.Y.Z` dan GitHub Release dibuat, lalu tag major `vX` dipindah ke commit yang sama. Pemakai `@vX` langsung mendapat rilis ini.
+[release-please](https://github.com/googleapis/release-please) controls the releases through the workflow `.github/workflows/release-please.yml`:
 
-Rilis pertama adalah `v1.0.0`. Tag pre-release (mis. `v1.3.0-rc.1`) dan tag di luar format `vX.Y.Z` tidak memindahkan tag major. Buat rilis lewat PR rilis; release yang dibuat manual dari halaman Releases tidak memindahkan tag major.
+1. Write each commit to `main` (or the PR title, for a squash merge) in the [Conventional Commits](https://www.conventionalcommits.org/) format. `fix:` increases the patch version. `feat:` increases the minor version. `feat!:` or a `BREAKING CHANGE:` footer increases the major version.
+2. At each push to `main`, release-please opens or updates the release PR. The PR contains the next version, `CHANGELOG.md`, and the `version` in `.claude-plugin/plugin.json`.
+3. Merge the release PR. The workflow makes the `vX.Y.Z` tag and the GitHub Release, then moves the major tag `vX` to the same commit. Users of `@vX` get this release immediately.
 
-Persiapan sekali di repo: aktifkan **Allow GitHub Actions to create and approve pull requests** di Settings → Actions → General, agar release-please bisa membuka PR rilis.
+The first release was `v1.0.0`. A pre-release tag (for example `v1.3.0-rc.1`) or a tag that is not `vX.Y.Z` does not move the major tag. Make releases through the release PR. A release that you make manually on the Releases page does not move the major tag.
+
+One-time setup in the repository: in Settings → Actions → General, turn on "Allow GitHub Actions to create and approve pull requests". release-please needs this setting to open the release PR.
