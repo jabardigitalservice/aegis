@@ -67,8 +67,9 @@ check_path() {
 }
 
 # set_tag: replaces only the value text at YQ_PATH. yq -i rewrites the whole file (blank lines, indentation), so it is not used.
+# Sets line, above (the lines before it), old_line, and new_line for the retry.
 set_tag() {
-  local line col style old new
+  local col style old new
   line=$(yq "$YQ_PATH | line" "$FILE")
   col=$(yq "$YQ_PATH | column" "$FILE")
   style=$(yq "$YQ_PATH | style" "$FILE")
@@ -81,6 +82,8 @@ set_tag() {
       if [ "$(printf 'v: %s\n' "$TAG" | yq '.v | tag')" = '!!str' ]; then new=$TAG; else new="\"$TAG\""; fi
       ;;
   esac
+  above=$(head -n $((line - 1)) "$FILE")
+  old_line=$(sed -n "${line}p" "$FILE")
   # ENVIRON, not awk -v, because -v changes backslashes. Exit 3: the text at the column is not the value (anchor, type tag, escape,
   # or a character that is not ASCII before the value on the line).
   N=$line C=$col OLD=$old NEW=$new awk '
@@ -92,30 +95,73 @@ set_tag() {
     { print }' "$FILE" > "$FILE.tmp" \
     || die "The value at '$YQ_PATH' in '$FILE' must be a plain or quoted value without an anchor, a type tag, or an escape."
   mv "$FILE.tmp" "$FILE"
+  new_line=$(sed -n "${line}p" "$FILE")
   [ "$(yq "$YQ_PATH" "$FILE")" = "$TAG" ] || die "The tag could not be written at '$YQ_PATH' in '$FILE'."
+}
+
+# bot: runs git as github-actions[bot].
+bot() { git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' "$@"; }
+
+# commit_tag: commits FILE with the message of this action.
+commit_tag() {
+  git add "$FILE"
+  bot commit -q -m "chore: update image tag to $TAG in $FILE" -m "Source: $SOURCE"
+}
+
+# already_done: the value is already TAG. Stops with success.
+already_done() {
+  echo "The value at '$YQ_PATH' in '$FILE' is already $TAG. Nothing to commit."
+  exit 0
+}
+
+# write_line_again: after a rebase conflict, writes new_line again on the latest branch. Only the lines above a value
+# set its yq path, so it writes only if those lines did not change. Git also stops on a change on an adjacent line.
+write_line_again() {
+  git reset -q --hard FETCH_HEAD
+  [ -f "$FILE" ] || die "Another commit on $BRANCH removed '$FILE'."
+  if [ "$(head -n $((line - 1)) "$FILE")" = "$above" ]; then
+    case "$(sed -n "${line}p" "$FILE")" in
+      "$new_line") already_done ;;
+      "$old_line")
+        N=$line NEW=$new_line awk 'NR == ENVIRON["N"] { $0 = ENVIRON["NEW"] } { print }' "$FILE" > "$FILE.tmp"
+        mv "$FILE.tmp" "$FILE"
+        commit_tag
+        return
+        ;;
+    esac
+  fi
+  die "Another commit on $BRANCH changed the line of the value or the lines above it in '$FILE'. Run the workflow again to write $TAG."
+}
+
+# rebase_on_latest: puts the commit of this run on top of the latest branch. yq is not used here, so the edit does not run again.
+rebase_on_latest() {
+  git fetch -q origin "$BRANCH" || die "Could not get the latest $BRANCH of the manifest repository."
+  if bot rebase -q FETCH_HEAD > /dev/null 2>&1; then
+    # The rebase drops the commit if the other commit made the same change.
+    [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ] || already_done
+    return
+  fi
+  bot rebase --abort 2> /dev/null || true
+  write_line_again
 }
 
 git clone -q --depth 1 --branch "$BRANCH" "$REPOSITORY" "$work"
 cd "$work"
 
-# Another pipeline can push to the same branch between the clone and the push. Then apply the tag again on its commit.
+check_path
+# A number that looks like the tag (tag: 1.0) still gets quotes.
+if [ "$(yq "$YQ_PATH" "$FILE")" = "$TAG" ] && [ "$(yq "$YQ_PATH | tag" "$FILE")" = '!!str' ]; then already_done; fi
+set_tag
+commit_tag
+
+# Another pipeline can push to the same branch between the clone and the push. Then the push is rejected.
 for attempt in 1 2 3; do
-  check_path
-  # A number that looks like the tag (tag: 1.0) still gets quotes.
-  if [ "$(yq "$YQ_PATH" "$FILE")" = "$TAG" ] && [ "$(yq "$YQ_PATH | tag" "$FILE")" = '!!str' ]; then
-    echo "The value at '$YQ_PATH' in '$FILE' is already $TAG. Nothing to commit."
-    exit 0
-  fi
-  set_tag
-  git add "$FILE"
-  git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-    commit -q -m "chore: update image tag to $TAG in $FILE" -m "Source: $SOURCE"
   if git push -q origin "HEAD:$BRANCH"; then
     echo "Pushed: $YQ_PATH in $FILE is $TAG."
     exit 0
   fi
+  [ "$attempt" = 3 ] && break
   echo "The push was rejected (attempt $attempt of 3). Getting the latest $BRANCH again."
-  git fetch -q --depth 1 origin "$BRANCH" || die "Could not get the latest $BRANCH of the manifest repository."
-  git reset -q --hard FETCH_HEAD
+  rebase_on_latest
 done
 die "The push to $BRANCH was rejected after 3 attempts."

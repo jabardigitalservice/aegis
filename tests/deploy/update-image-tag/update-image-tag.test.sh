@@ -128,23 +128,26 @@ expect_fail "more than one YAML document" "one YAML document" "$values
 ---
 $values"
 
-# race <number of competing pushes>: before each push of the script, a pre-push hook in the clone pushes
-# a commit from another pipeline to the remote, so the push of the script is rejected.
+# race <number of competing pushes> [edit]: before each push of the script, a pre-push hook in the clone
+# pushes a commit from another pipeline to the remote, so the push of the script is rejected. The edit is
+# bash that runs in the clone of the other pipeline. The default adds a line to other.yaml.
 race() {
   setup
   hooks="$tmp/template/hooks"; mkdir -p "$hooks"
   echo "$1" > "$tmp/race-left"
+  printf '%s\n' "${2:-echo "pipeline \$left" >> other.yaml}" > "$tmp/race-edit.sh"
   cat > "$hooks/pre-push" <<HOOK
 #!/usr/bin/env bash
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 left=\$(cat "$tmp/race-left")
 [ "\$left" -gt 0 ] || exit 0
 echo \$((left - 1)) > "$tmp/race-left"
-git -C "$work" pull -q
-echo "pipeline \$left" >> "$work/other.yaml"
-git -C "$work" add other.yaml
-git -C "$work" -c user.name=t -c user.email=t@example.com commit -qm "other pipeline"
-git -C "$work" push -q origin main
+cd "$work"
+git pull -q
+source "$tmp/race-edit.sh"
+git add -A
+git -c user.name=t -c user.email=t@example.com commit -qm "other pipeline"
+git push -q origin main
 HOOK
   chmod +x "$hooks/pre-push"
 }
@@ -222,6 +225,75 @@ elif [ "$(commits)" = $((before + 3)) ] && [[ "$out" == *"after 3 attempts"* ]];
   ok "3 rejected pushes stop the action"
 else
   bad "3 rejected pushes stop the action" "commits $(commits), message: $out"
+fi
+
+# set_value <old> <new>: an edit for race. Replaces text in values.yaml (sed -i differs on GNU and BSD).
+set_value() { echo "sed 's/$1/$2/' values.yaml > v.tmp && mv v.tmp values.yaml"; }
+
+race 1 "$(set_value 'tag: 1.0.0' 'tag: 9.9.9')"; before=$(commits)
+if out=$(run GIT_TEMPLATE_DIR="$tmp/template"); then
+  bad "another pipeline changed the same line" "expected a failure, got: $out"
+elif [ "$(commits)" = $((before + 1)) ] && [ "$(remote_file | yq .image.tag)" = 9.9.9 ] && [[ "$out" == *"Run the workflow again"* ]]; then
+  ok "another pipeline changed the same line: stop, push nothing"
+else
+  bad "another pipeline changed the same line" "commits $(commits), tag $(remote_file | yq .image.tag): $out"
+fi
+
+race 1 "$(set_value 'tag: 1.0.0' 'tag: 1.4.0')"; before=$(commits)
+if out=$(run GIT_TEMPLATE_DIR="$tmp/template") && [ "$(commits)" = $((before + 1)) ] \
+  && [ "$(remote_file | yq .image.tag)" = 1.4.0 ] && [[ "$out" == *"already 1.4.0"* ]]; then
+  ok "another pipeline already wrote the same tag: success, no commit"
+else
+  bad "another pipeline already wrote the same tag" "commits $(commits): $out"
+fi
+
+race 1 "$(set_value 'api: 2.0.0' 'api: 2.1.0')"; seed "images:
+  web: 1.0.0
+  api: 2.0.0"; before=$(commits)
+if out=$(run GIT_TEMPLATE_DIR="$tmp/template" YQ_PATH=.images.web) && [ "$(commits)" = $((before + 2)) ] \
+  && [ "$(remote_file)" = "images:
+  web: 1.4.0
+  api: 2.1.0" ]; then
+  ok "another pipeline changed the adjacent line: both changes stay"
+else
+  bad "another pipeline changed the adjacent line" "remote file: $(remote_file): $out"
+fi
+
+race 1 "{ printf '# added\\n# lines\\n'; cat values.yaml; } > v.tmp && mv v.tmp values.yaml"; before=$(commits)
+if out=$(run GIT_TEMPLATE_DIR="$tmp/template") && [ "$(commits)" = $((before + 2)) ] \
+  && [ "$(remote_file | head -n 1)" = "# added" ] && [ "$(remote_file | yq .image.tag)" = 1.4.0 ]; then
+  ok "another pipeline added lines above the value: the tag goes to the moved line"
+else
+  bad "another pipeline added lines above the value" "remote file: $(remote_file): $out"
+fi
+
+# expect_race_fail <case name> <text the message must contain> <edit> <yaml> [VAR=value...]: the other pipeline
+# pushes first, then the script stops and pushes nothing of its own.
+expect_race_fail() {
+  local name=$1 needle=$2 edit=$3 yaml=$4 out before; shift 4
+  race 1 "$edit"; seed "$yaml"; before=$(commits)
+  if out=$(run GIT_TEMPLATE_DIR="$tmp/template" "$@"); then bad "$name" "expected a failure, got: $out"; return; fi
+  if [ "$(commits)" != $((before + 1)) ]; then bad "$name" "commits $(commits), expected only the other pipeline"; return; fi
+  if [[ "$out" == *"$needle"* ]]; then ok "$name"; else bad "$name" "the message does not contain '$needle': $out"; fi
+}
+
+two="containers:
+- name: web
+  tag: 1.0.0
+- name: worker
+  tag: 1.0.0"
+expect_race_fail "another pipeline swapped two entries with the same text: stop, do not write the wrong entry" \
+  "Run the workflow again" "$(set_value web WEB); $(set_value worker web); $(set_value WEB worker)" "$two" YQ_PATH='.containers[1].tag'
+expect_race_fail "another pipeline renamed the key next to the value: stop" "Run the workflow again" \
+  "$(set_value image: img:)" "image:
+  tag: 1.0.0"
+expect_race_fail "another pipeline removed the file: stop" "removed 'values.yaml'" "rm values.yaml" "$values"
+
+race 1 "$(set_value 'tag: 1.0.0' 'tag: 1.4.0'); echo '  pullPolicy: Always' >> values.yaml"; seed "$values"; before=$(commits)
+if out=$(run GIT_TEMPLATE_DIR="$tmp/template") && [ "$(commits)" = $((before + 1)) ] && [[ "$out" == *"already 1.4.0"* ]]; then
+  ok "another pipeline wrote the same tag and a line below it: success, no commit"
+else
+  bad "another pipeline wrote the same tag and a line below it" "commits $(commits): $out"
 fi
 
 exit $fail

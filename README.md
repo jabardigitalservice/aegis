@@ -278,7 +278,9 @@ Behavior:
 - If the file, the path, or a single value at the path does not exist, the action stops with an error. An empty value also stops it. The file must contain one YAML document.
 - The value must be a plain, single-quoted, or double-quoted value on one line. A block scalar (`|` or `>`) or an alias stops the action with an error. An anchor, a type tag, or an escape in the value also stops it. Characters that are not ASCII before the value on the same line can also stop it.
 - If the value is already the tag, the action makes no commit and succeeds.
-- If another pipeline pushes to the branch first, the push is rejected. The action then gets the latest branch, sets the value again, and pushes again. After 3 rejected pushes, it stops with an error.
+- If another pipeline pushes to the branch first, the push is rejected. The action then puts its commit on top of the latest branch and pushes again. After 3 rejected pushes, it stops with an error.
+- Changes of the other pipeline on other lines stay. If the other pipeline changed the line of the value, the action stops with an error and pushes nothing. If the other pipeline removed the file, the action also stops. Git also stops on a change on a line next to the value. If the lines above the value did not change, the action then writes the tag again. If they changed, it stops. After a stop, run the workflow again to write the tag.
+- If the other pipeline already wrote the same tag, the action succeeds without a commit.
 - The commit author is `github-actions[bot]`. The message is `chore: update image tag to <tag> in <file>`, with the source repository and the commit SHA in the body.
 - The runner must have [mikefarah yq](https://github.com/mikefarah/yq) v4. GitHub-hosted Ubuntu runners have it.
 
