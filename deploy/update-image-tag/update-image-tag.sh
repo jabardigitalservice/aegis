@@ -66,6 +66,9 @@ check_path() {
   esac
 }
 
+# lines_above: prints the lines of FILE before line. BSD head rejects -n 0, so awk is used.
+lines_above() { N=$line awk 'NR < ENVIRON["N"]' "$FILE"; }
+
 # set_tag: replaces only the value text at YQ_PATH. yq -i rewrites the whole file (blank lines, indentation), so it is not used.
 # Sets line, above (the lines before it), old_line, and new_line for the retry.
 set_tag() {
@@ -82,7 +85,7 @@ set_tag() {
       if [ "$(printf 'v: %s\n' "$TAG" | yq '.v | tag')" = '!!str' ]; then new=$TAG; else new="\"$TAG\""; fi
       ;;
   esac
-  above=$(head -n $((line - 1)) "$FILE")
+  above=$(lines_above)
   old_line=$(sed -n "${line}p" "$FILE")
   # ENVIRON, not awk -v, because -v changes backslashes. Exit 3: the text at the column is not the value (anchor, type tag, escape,
   # or a character that is not ASCII before the value on the line).
@@ -119,7 +122,7 @@ already_done() {
 write_line_again() {
   git reset -q --hard FETCH_HEAD
   [ -f "$FILE" ] || die "Another commit on $BRANCH removed '$FILE'."
-  if [ "$(head -n $((line - 1)) "$FILE")" = "$above" ]; then
+  if [ "$(lines_above)" = "$above" ]; then
     case "$(sed -n "${line}p" "$FILE")" in
       "$new_line") already_done ;;
       "$old_line")
