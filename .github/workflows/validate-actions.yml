@@ -142,3 +142,32 @@ jobs:
             docker pull "$tag"
             docker run --rm "$tag" cat /site/index.html | grep -q hello-aegis
           done
+
+  test-deploy-update-image-tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Script tests
+        run: bash tests/deploy/update-image-tag/update-image-tag.test.sh
+      - name: Make a manifest repository from the fixture
+        run: |
+          git init -q --bare -b main "$RUNNER_TEMP/manifests.git"
+          git clone -q "$RUNNER_TEMP/manifests.git" "$RUNNER_TEMP/seed"
+          cp tests/fixtures/manifests/values.yaml "$RUNNER_TEMP/seed/"
+          git -C "$RUNNER_TEMP/seed" add values.yaml
+          git -C "$RUNNER_TEMP/seed" -c user.name=ci -c user.email=ci@example.com commit -qm init
+          git -C "$RUNNER_TEMP/seed" push -q origin main
+      # A local bare repository needs no deploy key. The SSH part is in the script tests.
+      - uses: ./deploy/update-image-tag
+        with:
+          repository: file://${{ runner.temp }}/manifests.git
+          ssh-key: ''
+          file: values.yaml
+          path: .image.tag
+      - name: The file has the immutable tag of this run, and only the tag changed
+        run: |
+          git --git-dir="$RUNNER_TEMP/manifests.git" show main:values.yaml > "$RUNNER_TEMP/after.yaml"
+          tag=$(yq .image.tag "$RUNNER_TEMP/after.yaml")
+          echo "tag: $tag"
+          [[ "$tag" == *-"${GITHUB_SHA::7}" ]]
+          diff <(sed "s/tag: 1.0.0/tag: $tag/" tests/fixtures/manifests/values.yaml) "$RUNNER_TEMP/after.yaml"

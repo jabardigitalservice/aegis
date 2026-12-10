@@ -64,3 +64,13 @@ If a Node frontend project (npm or pnpm) is built, packed into an image, and pus
 - Give the build env (for example `VITE_API_URL`) with `env:` on this step.
 - The Dockerfile of the project copies the build output (for example `dist/`) into the image. The tags are the same as for `common/docker-build-push`.
 - Deploy notification to Telegram: set `telegram-token`, `telegram-to`, and for a forum group `telegram-topic-id`, from `secrets.*`. `telegram-service` defaults to the repository name. The notification goes out after a successful push and needs a Linux runner with Docker. Without `telegram-token`, the action skips it. This notification replaces a `common/telegram-notify` step after `deploy-fe`.
+
+### `deploy/update-image-tag`
+
+If a workflow writes the new image tag into a manifest repository, use this action. A manifest repository is a git repository with deploy YAML that a GitOps tool such as Argo CD reads. The action is usually the step after the image push.
+
+- Required inputs: `repository` (SSH URL, for example `git@github.com:org/manifests.git`), `ssh-key` (deploy key from `secrets.*`), `file` (YAML file), `path` (yq path, for example `.image.tag`).
+- Optional inputs: `known-hosts` (host key line, pin it), `branch` (default `main`), `tag`.
+- Leave `tag` empty to use the immutable tag of `common/docker-build-push` (`X.Y.Z` or `<branch>-<sha7>`). Do not pass `latest`.
+- It changes one value in one file per step. For more files, add more steps.
+- It needs mikefarah yq v4 on the runner. GitHub-hosted Ubuntu runners have it.

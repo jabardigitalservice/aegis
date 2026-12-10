@@ -1,0 +1,46 @@
+name: Update image tag
+description: Sets the image tag at one yq path in one YAML file of a manifest repository, then commits and pushes over SSH with a deploy key.
+
+inputs:
+  repository:
+    description: SSH URL of the manifest repository, for example git@github.com:org/manifests.git.
+    required: true
+  ssh-key:
+    description: Private deploy key with write access to the manifest repository.
+    required: true
+  known-hosts:
+    description: Host key line of the git server, in known_hosts format. Leave empty to get it with ssh-keyscan, which cannot detect a false host.
+    required: false
+    default: ''
+  branch:
+    description: Branch of the manifest repository.
+    required: false
+    default: main
+  file:
+    description: Path of the YAML file in the manifest repository, for example apps/web/values.yaml.
+    required: true
+  path:
+    description: yq path of the tag value in the file, for example .image.tag.
+    required: true
+  tag:
+    description: The image tag to write. Leave empty to use the immutable tag of common/docker-build-push, X.Y.Z for a release and <branch>-<sha7> for other events.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        REPOSITORY: ${{ inputs.repository }}
+        SSH_KEY: ${{ inputs.ssh-key }}
+        KNOWN_HOSTS: ${{ inputs.known-hosts }}
+        BRANCH: ${{ inputs.branch }}
+        FILE: ${{ inputs.file }}
+        YQ_PATH: ${{ inputs.path }}
+        TAG: ${{ inputs.tag }}
+        SOURCE: ${{ github.repository }}@${{ github.sha }}
+        EVENT_NAME: ${{ github.event_name }}
+        REF_NAME: ${{ github.ref_name }}
+        SHA: ${{ github.sha }}
+      run: bash "$GITHUB_ACTION_PATH/update-image-tag.sh"

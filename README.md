@@ -75,6 +75,7 @@ In Claude Code, the plugin content comes from the `v1` tag, not from `main`. The
 | [`common/docker-build-push`](#commondocker-build-push) | Builds a Docker image with a layer cache, then pushes all tags to the registry |
 | [`common/telegram-notify`](#commontelegram-notify) | Sends a JSA-format deploy notification to Telegram |
 | [`deploy/deploy-fe`](#deploydeploy-fe) | Sets up Node, builds the frontend, builds and pushes the image, and optionally sends a Telegram notification, in one step |
+| [`deploy/update-image-tag`](#deployupdate-image-tag) | Sets the image tag in a YAML file of a manifest repository, then commits and pushes over SSH |
 
 ### fe/setup-node-cache
 
@@ -262,6 +263,53 @@ jobs:
           telegram-token: ${{ secrets.TELEGRAM_TOKEN }}
           telegram-to: ${{ secrets.TELEGRAM_TO }}
           telegram-topic-id: ${{ secrets.TELEGRAM_TOPIC_ID }}
+```
+
+### deploy/update-image-tag
+
+This action writes the image tag into a manifest repository. A manifest repository is a git repository that holds the deploy YAML, for example Helm values that Argo CD reads. The action clones it over SSH with a deploy key, which is an SSH key with access to one repository only. It sets one value in one YAML file, then commits and pushes directly to the branch.
+
+The action changes only the text of that value. Comments, blank lines, indentation, and quotes in the file stay the same. If YAML reads the tag as a number (for example `1.10`), the action puts quotes around it.
+
+If `tag` is empty, the action uses the immutable tag of [`common/docker-build-push`](#commondocker-build-push): `X.Y.Z` for a release, and `<branch>-<sha7>` for other events. It never uses `latest`. If the tag stays the same, a GitOps tool does not see a change.
+
+Behavior:
+
+- If the file, the path, or a single value at the path does not exist, the action stops with an error. An empty value also stops it. The file must contain one YAML document.
+- The value must be a plain, single-quoted, or double-quoted value on one line. A block scalar (`|` or `>`) or an alias stops the action with an error. An anchor, a type tag, or an escape in the value also stops it. Characters that are not ASCII before the value on the same line can also stop it.
+- If the value is already the tag, the action makes no commit and succeeds.
+- If another pipeline pushes to the branch first, the push is rejected. The action then gets the latest branch, sets the value again, and pushes again. After 3 rejected pushes, it stops with an error.
+- The commit author is `github-actions[bot]`. The message is `chore: update image tag to <tag> in <file>`, with the source repository and the commit SHA in the body.
+- The runner must have [mikefarah yq](https://github.com/mikefarah/yq) v4. GitHub-hosted Ubuntu runners have it.
+
+Add the public key as a deploy key with write access in the manifest repository. Put the private key in a secret of the caller repository. Get the host key line for `known-hosts` with `ssh-keyscan github.com`, and compare it with the fingerprints that the git host publishes. If `known-hosts` is empty, the action gets the host key with `ssh-keyscan` and prints a warning. Then the action cannot detect a false host.
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `repository` | required | SSH URL of the manifest repository, for example `git@github.com:org/manifests.git` |
+| `ssh-key` | required | Private deploy key with write access |
+| `known-hosts` | `''` | Host key line of the git server. Empty means `ssh-keyscan`, which cannot detect a false host |
+| `branch` | `main` | Branch of the manifest repository |
+| `file` | required | Path of the YAML file, for example `apps/web/values.yaml` |
+| `path` | required | yq path of the tag value, for example `.image.tag` |
+| `tag` | `''` | The image tag. Empty means the immutable tag of `common/docker-build-push` |
+
+Example workflow: after the image push, the staging values get the new tag.
+
+```yaml
+      - uses: jabardigitalservice/aegis/deploy/deploy-fe@v1
+        with:
+          registry: registry.example.com
+          image: <project>/<image>
+          username: ${{ secrets.HARBOR_USERNAME }}
+          password: ${{ secrets.HARBOR_PASSWORD }}
+      - uses: jabardigitalservice/aegis/deploy/update-image-tag@v1
+        with:
+          repository: git@github.com:<org>/<manifests>.git
+          ssh-key: ${{ secrets.MANIFESTS_DEPLOY_KEY }}
+          known-hosts: ${{ vars.GITHUB_KNOWN_HOSTS }}
+          file: apps/<service>/staging/values.yaml
+          path: .image.tag
 ```
 
 ## Add a new action
