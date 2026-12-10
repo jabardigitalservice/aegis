@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.1](https://github.com/jabardigitalservice/aegis/compare/v1.2.0...v1.2.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* ganti contoh host registry internal dengan registry.example.com ([71314c7](https://github.com/jabardigitalservice/aegis/commit/71314c74a0400ce702613db13fd052ff564f62094526e9e4832967aace5fba83))
+* ganti contoh host registry internal dengan registry.example.com ([bad6a31](https://github.com/jabardigitalservice/aegis/commit/bad6a315729b7d373cfaa9c7925b0a9b5bb1191638d4f665bed63109132beefe))
+
 ## [1.2.0](https://github.com/jabardigitalservice/aegis/compare/v1.1.0...v1.2.0) (2026-12-09)
 
 
