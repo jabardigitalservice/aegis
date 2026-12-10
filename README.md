@@ -307,7 +307,7 @@ Example workflow: after the image push, the staging values get the new tag.
         with:
           repository: git@github.com:<org>/<manifests>.git
           ssh-key: ${{ secrets.MANIFESTS_DEPLOY_KEY }}
-          known-hosts: ${{ vars.GITHUB_KNOWN_HOSTS }}
+          known-hosts: ${{ vars.MANIFESTS_KNOWN_HOSTS }}
           file: apps/<service>/staging/values.yaml
           path: .image.tag
 ```
