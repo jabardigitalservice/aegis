@@ -1,0 +1,23 @@
+# File non-kode hasil AI: tetap di lokal, tidak di-push
+
+# Instruksi agent & konfigurasi skill
+AGENTS.md
+CLAUDE.md
+CLAUDE.local.md
+GEMINI.md
+.claude/
+docs/agents/
+
+# Domain docs dari /grill-with-docs, /domain-modeling
+GLOSSARY.md
+GLOSSARY-MAP.md
+docs/adr/
+
+# Issue lokal / catatan kerja
+.scratch/
+
+# Index & cache tool AI
+.codegraph/
+graphify-out/
+.understand-anything/
+.superpowers/
