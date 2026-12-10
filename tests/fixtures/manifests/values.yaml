@@ -1,0 +1,7 @@
+# Example Helm values in a manifest repository.
+image:
+  repository: registry.example.com/aegis/web
+  # The tag that Argo CD deploys.
+  tag: 1.0.0
+
+replicas: 2

@@ -64,3 +64,18 @@ If a Node frontend project (npm or pnpm) is built, packed into an image, and pus
 - Give the build env (for example `VITE_API_URL`) with `env:` on this step.
 - The Dockerfile of the project copies the build output (for example `dist/`) into the image. The tags are the same as for `common/docker-build-push`.
 - Deploy notification to Telegram: set `telegram-token`, `telegram-to`, and for a forum group `telegram-topic-id`, from `secrets.*`. `telegram-service` defaults to the repository name. The notification goes out after a successful push and needs a Linux runner with Docker. Without `telegram-token`, the action skips it. This notification replaces a `common/telegram-notify` step after `deploy-fe`.
+
+### `deploy/update-image-tag`
+
+If a workflow writes the new image tag into a manifest repository, use this action. A manifest repository is a git repository with deploy YAML that a GitOps tool such as Argo CD reads. Put the action in the same job, after the image push (`deploy/deploy-fe` or `common/docker-build-push`).
+
+- Only the user knows the manifest repository, the YAML file, and the yq path. If the request does not give all three, ask for them before you write the workflow. Do not write a placeholder or a guessed value.
+- Required inputs: `repository` (`owner/repo`, for example `org/manifests`), `ssh-key` (deploy key from `secrets.*`), `file` (YAML file), `path` (yq path, for example `.image.tag`).
+- The manifest repository must be on the GitHub instance of the workflow. If the user gives an SSH URL such as `git@github.com:org/manifests.git`, write `org/manifests`. If it is on another host (for example GitLab), tell the user that this action cannot use it.
+- Optional inputs: `known-hosts` (host key lines, only for a GitHub Enterprise Server), `branch` (default `main`), `tag`.
+- Leave out `known-hosts` for github.com. Only a GitHub Enterprise Server needs it. Then take it from a variable, for example `${{ vars.MANIFESTS_KNOWN_HOSTS }}`, and do not write a host key from memory.
+- Leave `tag` empty to use the immutable tag of `common/docker-build-push` (`X.Y.Z` or `<branch>-<sha7>`). Do not pass `latest`.
+- If one workflow deploys staging on a branch push and production on a release, select the file from the event. For example, the user gives `apps/web/staging/values.yaml` and `apps/web/production/values.yaml`. Then write `file: apps/web/${{ github.event_name == 'release' && 'production' || 'staging' }}/values.yaml`.
+- If the workflow sends a Telegram notification, use a `common/telegram-notify` step after this action, not the `telegram-*` inputs of `deploy/deploy-fe`. Then the message goes out after the manifest update.
+- It changes one value in one file per step. For more files, add more steps.
+- It needs a Linux runner with Docker, because it runs yq in a container.
