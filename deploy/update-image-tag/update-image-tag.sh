@@ -1,61 +1,51 @@
 #!/usr/bin/env bash
 # Sets one yq path in one YAML file of the manifest repository to the image tag, then commits and pushes.
+# update-image-tag.sh edit: checks the facts of yq-facts.sh and writes the tag. Sets the output changed.
+# update-image-tag.sh push: checks the facts after the edit, then commits and pushes.
 # Env: DIR (a clone of the manifest repository from actions/checkout, with the key for the push), BRANCH, FILE, YQ_PATH,
-# TAG, SOURCE (repository@sha for the commit message).
-# An empty TAG also needs EVENT_NAME, REF_NAME, and SHA.
+# TAG, FACTS (the output of yq-facts.sh), GITHUB_OUTPUT (edit), SOURCE (push: repository@sha for the commit message).
 set -euo pipefail
 
 die() { echo "::error::$*"; exit 1; }
 
-yq --version 2> /dev/null | grep -q 'mikefarah.* v4\.' || die "This action needs mikefarah yq v4 on the runner (https://github.com/mikefarah/yq)."
-
-# An empty TAG uses the immutable tag of common/docker-build-push (never latest), so a manifest repository
-# always points to the image that this run pushed.
-if [ -z "$TAG" ]; then
-  # The runner downloads the whole Aegis repository at one ref, so this script is the same version as this action.
-  resolve="$(dirname "$0")/../../common/docker-build-push/resolve-tags.sh"
-  # The first tag is the immutable one. The second is latest or <branch>-latest.
-  if ! tags=$(REGISTRY=registry IMAGE=image bash "$resolve"); then echo "$tags"; exit 1; fi
-  first=${tags%%,*}
-  TAG=${first#registry/image:}
-fi
+# fact <name>: prints one fact of FACTS. Each fact is one line, and the first line with the name is the fact.
+fact() { sed -n "s/^$1=//p" <<< "$FACTS" | head -n 1; }
 
 # check_path: stops if FILE or YQ_PATH cannot take the tag.
 check_path() {
-  [ -f "$FILE" ] || die "The file '$FILE' does not exist on branch $BRANCH of the manifest repository."
-  [ "$(yq 'document_index' "$FILE" | tail -n 1)" = 0 ] || die "'$FILE' must contain one YAML document only."
-  yq -e "$YQ_PATH" "$FILE" > /dev/null 2>&1 || die "The path '$YQ_PATH' does not exist in '$FILE', or its value is empty."
-  [ "$(yq "$YQ_PATH | kind" "$FILE")" != alias ] || die "The value at '$YQ_PATH' in '$FILE' is an alias (*name). Write the tag at the path itself."
-  case "$(yq "$YQ_PATH | tag" "$FILE")" in
+  [ "$(fact file)" = found ] || die "The file '$FILE' does not exist on branch $BRANCH of the manifest repository."
+  [ "$(fact last_document)" = 0 ] || die "'$FILE' must contain one YAML document only."
+  [ "$(fact path)" = found ] || die "The path '$YQ_PATH' does not exist in '$FILE', or its value is empty."
+  [ "$(fact count)" = 1 ] || die "The path '$YQ_PATH' in '$FILE' is not a single value."
+  [ "$(fact kind)" != alias ] || die "The value at '$YQ_PATH' in '$FILE' is an alias (*name). Write the tag at the path itself."
+  case "$(fact tag)" in
     '!!str' | '!!int' | '!!float') ;;
     *) die "The path '$YQ_PATH' in '$FILE' is not a single value." ;;
   esac
-  case "$(yq "$YQ_PATH | style" "$FILE")" in
+  case "$(fact style)" in
     literal | folded) die "The value at '$YQ_PATH' in '$FILE' is a block scalar (| or >). Write the tag on one line." ;;
   esac
+  [ "$(fact one_line)" = true ] \
+    || die "The value at '$YQ_PATH' in '$FILE' must be a plain or quoted value without an anchor, a type tag, or an escape."
 }
 
 # lines_above: prints the lines of FILE before line. BSD head rejects -n 0, so awk is used.
 lines_above() { N=$line awk 'NR < ENVIRON["N"]' "$FILE"; }
 
 # set_tag: replaces only the value text at YQ_PATH. yq -i rewrites the whole file (blank lines, indentation), so it is not used.
-# Sets line, above (the lines before it), old_line, and new_line for the retry.
 set_tag() {
-  local col style old new
-  line=$(yq "$YQ_PATH | line" "$FILE")
-  col=$(yq "$YQ_PATH | column" "$FILE")
-  style=$(yq "$YQ_PATH | style" "$FILE")
-  old=$(yq "$YQ_PATH" "$FILE")
-  case "$style" in
+  local line col old new
+  line=$(fact line)
+  col=$(fact column)
+  old=$(fact value)
+  case "$(fact style)" in
     double) old="\"$old\"" new="\"$TAG\"" ;;
     single) old="'$old'" new="'$TAG'" ;;
     *)
       # A plain 1.10 or 2024 is a number in YAML. Quotes keep the tag a string.
-      if [ "$(printf 'v: %s\n' "$TAG" | yq '.v | tag')" = '!!str' ]; then new=$TAG; else new="\"$TAG\""; fi
+      if [ "$(fact plain_tag_type)" = '!!str' ]; then new=$TAG; else new="\"$TAG\""; fi
       ;;
   esac
-  above=$(lines_above)
-  old_line=$(sed -n "${line}p" "$FILE")
   # ENVIRON, not awk -v, because -v changes backslashes. Exit 3: the text at the column is not the value (anchor, type tag, escape,
   # or a character that is not ASCII before the value on the line).
   N=$line C=$col OLD=$old NEW=$new awk '
@@ -67,8 +57,6 @@ set_tag() {
     { print }' "$FILE" > "$FILE.tmp" \
     || die "The value at '$YQ_PATH' in '$FILE' must be a plain or quoted value without an anchor, a type tag, or an escape."
   mv "$FILE.tmp" "$FILE"
-  new_line=$(sed -n "${line}p" "$FILE")
-  [ "$(yq "$YQ_PATH" "$FILE")" = "$TAG" ] || die "The tag could not be written at '$YQ_PATH' in '$FILE'."
 }
 
 # bot: runs git as github-actions[bot].
@@ -117,22 +105,43 @@ rebase_on_latest() {
   write_line_again
 }
 
-cd "$DIR"
-
-check_path
-# A number that looks like the tag (tag: 1.0) still gets quotes.
-if [ "$(yq "$YQ_PATH" "$FILE")" = "$TAG" ] && [ "$(yq "$YQ_PATH | tag" "$FILE")" = '!!str' ]; then already_done; fi
-set_tag
-commit_tag
-
-# Another pipeline can push to the same branch between the clone and the push. Then the push is rejected.
-for attempt in 1 2 3; do
-  if git push -q origin "HEAD:$BRANCH"; then
-    echo "Pushed: $YQ_PATH in $FILE is $TAG."
-    exit 0
+# edit: writes the tag, or stops with success if the value is already the tag.
+edit() {
+  check_path
+  # A number that looks like the tag (tag: 1.0) still gets quotes.
+  if [ "$(fact value)" = "$TAG" ] && [ "$(fact tag)" = '!!str' ]; then
+    echo "changed=false" >> "$GITHUB_OUTPUT"
+    already_done
   fi
-  [ "$attempt" = 3 ] && break
-  echo "The push was rejected (attempt $attempt of 3). Getting the latest $BRANCH again."
-  rebase_on_latest
-done
-die "The push to $BRANCH was rejected after 3 attempts."
+  set_tag
+  echo "changed=true" >> "$GITHUB_OUTPUT"
+}
+
+# push: commits the edit and pushes it. Another pipeline can push to the same branch between the clone and the push.
+# Then the push is rejected, and the commit goes on top of the latest branch.
+push() {
+  [ "$(fact one_line)" = true ] && [ "$(fact value)" = "$TAG" ] || die "The tag could not be written at '$YQ_PATH' in '$FILE'."
+  # For the retry: the line of the value, the lines above it, and the line before and after the edit.
+  line=$(fact line)
+  above=$(lines_above)
+  old_line=$(git show "HEAD:./$FILE" | sed -n "${line}p")
+  new_line=$(sed -n "${line}p" "$FILE")
+  commit_tag
+  for attempt in 1 2 3; do
+    if git push -q origin "HEAD:$BRANCH"; then
+      echo "Pushed: $YQ_PATH in $FILE is $TAG."
+      exit 0
+    fi
+    [ "$attempt" = 3 ] && break
+    echo "The push was rejected (attempt $attempt of 3). Getting the latest $BRANCH again."
+    rebase_on_latest
+  done
+  die "The push to $BRANCH was rejected after 3 attempts."
+}
+
+cd "$DIR"
+case "${1:-}" in
+  edit) edit ;;
+  push) push ;;
+  *) die "Usage: update-image-tag.sh edit|push" ;;
+esac

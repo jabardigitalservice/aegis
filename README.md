@@ -284,7 +284,7 @@ Behavior:
 - Changes of the other pipeline on other lines stay. If the other pipeline changed the line of the value, the action stops with an error and pushes nothing. If the other pipeline removed the file, the action also stops. Git also stops on a change on a line next to the value. If the lines above the value did not change, the action then writes the tag again. If they changed, it stops. After a stop, run the workflow again to write the tag.
 - If the other pipeline already wrote the same tag, the action succeeds without a commit.
 - The commit author is `github-actions[bot]`. The message is `chore: update image tag to <tag> in <file>`, with the source repository and the commit SHA in the body.
-- The runner must have [mikefarah yq](https://github.com/mikefarah/yq) v4. GitHub-hosted Ubuntu runners have it.
+- The action reads the YAML with the [`mikefarah/yq`](https://github.com/mikefarah/yq) action, which runs as a Docker container. So it needs a Linux runner with Docker. The runner does not need yq.
 
 Add the public key as a deploy key with write access in the manifest repository. Put the private key in a secret of the caller repository. If `ssh-key` is empty, the action stops with an error before the clone. `actions/checkout` has the host keys of github.com. Only a GitHub Enterprise Server needs `known-hosts`.
 

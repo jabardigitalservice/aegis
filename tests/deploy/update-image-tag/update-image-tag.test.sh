@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Tests deploy/update-image-tag against a local bare repository. Needs git and mikefarah yq v4.
+# Tests deploy/update-image-tag against a local bare repository. Needs git and mikefarah yq v4, which stands in for
+# the yq container of the mikefarah/yq action.
 set -u
-script="$(cd "$(dirname "$0")/../../../deploy/update-image-tag" && pwd)/update-image-tag.sh"
+action="$(cd "$(dirname "$0")/../../../deploy/update-image-tag" && pwd)"
 fail=0
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
@@ -26,14 +27,35 @@ setup() {
   git -C "$work" push -q origin main
 }
 
-# run [VAR=value...]: clones the remote as actions/checkout does (one branch, depth 1), then runs the script
-# in the clone with the default inputs, and prints stdout+stderr. GIT_TEMPLATE_DIR in the arguments reaches the clone.
-run() {
-  local clone; clone=$(mktemp -d "$tmp/clone.XXXXXX")
-  # shellcheck disable=SC2016 # The inner bash expands $BRANCH, after env applies the arguments.
-  env BRANCH=main FILE=values.yaml YQ_PATH=.image.tag TAG=1.4.0 SOURCE=org/web@abcdef1234567890 "$@" \
-    bash -c 'git clone -q --depth 1 --branch "$BRANCH" "file://$1" "$2" && DIR=$2 bash "$3"' _ "$remote" "$clone" "$script" 2>&1
+# output <file> <name>: prints one output of a step from its GITHUB_OUTPUT file (name=value or name<<delimiter).
+output() {
+  awk -v n="$2" '
+    d != "" { if ($0 == d) exit; print; next }
+    index($0, n "<<") == 1 { d = substr($0, length(n) + 3); next }
+    index($0, n "=") == 1 { print substr($0, length(n) + 2); exit }' "$1"
 }
+
+# run [VAR=value...]: runs the steps of the action with the default inputs and prints stdout+stderr. A git clone
+# stands in for actions/checkout (one branch, depth 1). The yq steps run the script text that the prepare step
+# gives them, in the workspace, as the container of mikefarah/yq does. GIT_TEMPLATE_DIR in the arguments reaches the clone.
+run() (
+  export BRANCH=main FILE=values.yaml YQ_PATH=.image.tag TAG=1.4.0 SOURCE=org/web@abcdef1234567890
+  # shellcheck disable=SC2163 # The arguments are VAR=value pairs.
+  [ $# = 0 ] || export "$@"
+  exec 2>&1
+  export GITHUB_WORKSPACE="$tmp/workspace"
+  mkdir -p "$GITHUB_WORKSPACE" && cd "$GITHUB_WORKSPACE" || exit
+  GITHUB_OUTPUT="$tmp/out.prepare" bash "$action/prepare.sh" || exit
+  folder=$(output "$tmp/out.prepare" folder)
+  TAG=$(output "$tmp/out.prepare" tag)
+  yq_facts=$(output "$tmp/out.prepare" yq-facts)
+  git clone -q --depth 1 --branch "$BRANCH" "file://$remote" "$folder" || exit
+  facts=$(FOLDER=$folder sh -c "$yq_facts") || exit
+  FACTS=$facts DIR="$GITHUB_WORKSPACE/$folder" GITHUB_OUTPUT="$tmp/out.edit" bash "$action/update-image-tag.sh" edit || exit
+  [ "$(output "$tmp/out.edit" changed)" = true ] || exit 0
+  facts=$(FOLDER=$folder sh -c "$yq_facts") || exit
+  FACTS=$facts DIR="$GITHUB_WORKSPACE/$folder" bash "$action/update-image-tag.sh" push
+)
 
 # seed <yaml>: commits values.yaml with this content to main of the remote.
 seed() {
@@ -109,6 +131,21 @@ values="image:
 expect_fail "the file does not exist" "nope.yaml" "$values" FILE=nope.yaml
 expect_fail "the path does not exist" ".imgae.tag" "$values" YQ_PATH=.imgae.tag
 expect_fail "the path is not a single value" "not a single value" "$values" YQ_PATH=.image
+expect_fail "the path matches more than one value" "not a single value" "images:
+  - tag: 1.0.0
+  - tag: 2.0.0" YQ_PATH='.images[].tag'
+expect_fail "a tag with a line break" "one line" "$values" TAG=$'1.4.0\nfolder=..'
+
+# The yq action prints its result to the job log. A value with a line break could start a workflow command there.
+setup; seed 'image:
+  tag: "1.0.0\n::warning::injected"'
+if out=$(run); then bad "a value with a line break stays out of the yq result" "expected a failure: $out"
+else
+  facts=$(cd "$tmp/workspace" && FOLDER=$(output "$tmp/out.prepare" folder) FILE=values.yaml YQ_PATH=.image.tag TAG=1.4.0 \
+    sh -c "$(output "$tmp/out.prepare" yq-facts)")
+  if [[ "$facts" != *injected* && "$out" == *"plain or quoted"* ]]; then ok "a value with a line break stays out of the yq result"
+  else bad "a value with a line break stays out of the yq result" "facts: $facts; out: $out"; fi
+fi
 expect_fail "a block scalar is not supported" "block scalar" "image:
   tag: |
     1.0.0"
@@ -160,9 +197,23 @@ expect_value "an empty tag at a branch push uses <branch>-<sha7>" "$values" "ima
   tag: feat-login-abcdef1" TAG='' EVENT_NAME=push REF_NAME=feat/login SHA=abcdef1234567890
 expect_fail "an empty tag at a release that is not vX.Y.Z" "vX.Y.Z" "$values" TAG='' EVENT_NAME=release REF_NAME=v2.0 SHA=abcdef1234567890
 
-fake="$root/fake-yq"; mkdir "$fake"
-printf '#!/bin/sh\necho "yq 3.4.3"\n' > "$fake/yq"; chmod +x "$fake/yq"
-expect_fail "a yq that is not mikefarah v4" "mikefarah yq v4" "$values" PATH="$fake:$PATH"
+# The inputs reach yq and the shell only as data: a file name and a path with shell characters.
+# shellcheck disable=SC2016 # The $(...) text must stay literal.
+{
+setup
+odd='apps/my app/$(touch pwned);v.yaml'
+mkdir -p "$work/apps/my app"
+printf 'image:\n  "tag;$(touch pwned)": 1.0.0\n' > "$work/$odd"
+git -C "$work" add -A && commit "$work" -m odd && git -C "$work" push -q origin main
+if out=$(run FILE="$odd" YQ_PATH='.image["tag;$(touch pwned)"]'); then
+  got=$(git --git-dir="$remote" show "main:$odd")
+  if [ "$got" = 'image:
+  "tag;$(touch pwned)": 1.4.0' ] && [ -z "$(find "$tmp" -name pwned)" ]; then ok "a file name and a path with shell characters are data"
+  else bad "a file name and a path with shell characters are data" "file: $got; $(find "$tmp" -name pwned)"; fi
+else
+  bad "a file name and a path with shell characters are data" "non-zero exit: $out"
+fi
+}
 
 race 1; before=$(commits)
 if out=$(run GIT_TEMPLATE_DIR="$tmp/template"); then

@@ -37,12 +37,14 @@ runs:
         echo "::error::ssh-key is required. Set it to a deploy key with write access to the manifest repository."
         exit 1
 
-    # actions/checkout clones only into the workspace. A new folder for each call lets one job call this action more than once.
-    - id: folder
+    - id: prepare
       shell: bash
-      run: |
-        dir=$(mktemp -d "$GITHUB_WORKSPACE/.aegis-update-image-tag.XXXXXX")
-        echo "name=${dir#"$GITHUB_WORKSPACE"/}" >> "$GITHUB_OUTPUT"
+      env:
+        TAG: ${{ inputs.tag }}
+        EVENT_NAME: ${{ github.event_name }}
+        REF_NAME: ${{ github.ref_name }}
+        SHA: ${{ github.sha }}
+      run: bash "$GITHUB_ACTION_PATH/prepare.sh"
 
     # persist-credentials keeps the deploy key in the clone for the push and for the fetch of the retry.
     - uses: actions/checkout@v7
@@ -51,26 +53,61 @@ runs:
         ref: ${{ inputs.branch }}
         ssh-key: ${{ inputs.ssh-key }}
         ssh-known-hosts: ${{ inputs.known-hosts }}
-        path: ${{ steps.folder.outputs.name }}
+        path: ${{ steps.prepare.outputs.folder }}
         fetch-depth: 1
         persist-credentials: true
 
-    - shell: bash
+    # The yq container runs in the workspace. The inputs go in as environment variables, never into cmd, so they stay data.
+    - id: facts
+      uses: mikefarah/yq@f2944b823f84906a127dbd29e4c2a3e60c4e550e  # v4.54.3
       env:
-        DIR: ${{ github.workspace }}/${{ steps.folder.outputs.name }}
+        SCRIPT: ${{ steps.prepare.outputs.yq-facts }}
+        FOLDER: ${{ steps.prepare.outputs.folder }}
+        FILE: ${{ inputs.file }}
+        YQ_PATH: ${{ inputs.path }}
+        TAG: ${{ steps.prepare.outputs.tag }}
+      with:
+        cmd: sh -c "$SCRIPT"
+
+    - id: edit
+      shell: bash
+      env:
+        DIR: ${{ github.workspace }}/${{ steps.prepare.outputs.folder }}
         BRANCH: ${{ inputs.branch }}
         FILE: ${{ inputs.file }}
         YQ_PATH: ${{ inputs.path }}
-        TAG: ${{ inputs.tag }}
-        SOURCE: ${{ github.repository }}@${{ github.sha }}
-        EVENT_NAME: ${{ github.event_name }}
-        REF_NAME: ${{ github.ref_name }}
-        SHA: ${{ github.sha }}
-      run: bash "$GITHUB_ACTION_PATH/update-image-tag.sh"
+        TAG: ${{ steps.prepare.outputs.tag }}
+        FACTS: ${{ steps.facts.outputs.result }}
+      run: bash "$GITHUB_ACTION_PATH/update-image-tag.sh" edit
 
-    # Also after an error: the post step of actions/checkout does not remove the key files once the folder is gone.
-    - if: always() && steps.folder.outputs.name != ''
+    # The second yq step reads the facts of the edited file. The push step makes sure that the value is the tag.
+    - id: facts-after
+      if: steps.edit.outputs.changed == 'true'
+      uses: mikefarah/yq@f2944b823f84906a127dbd29e4c2a3e60c4e550e  # v4.54.3
+      env:
+        SCRIPT: ${{ steps.prepare.outputs.yq-facts }}
+        FOLDER: ${{ steps.prepare.outputs.folder }}
+        FILE: ${{ inputs.file }}
+        YQ_PATH: ${{ inputs.path }}
+        TAG: ${{ steps.prepare.outputs.tag }}
+      with:
+        cmd: sh -c "$SCRIPT"
+
+    - if: steps.edit.outputs.changed == 'true'
       shell: bash
       env:
-        DIR: ${{ github.workspace }}/${{ steps.folder.outputs.name }}
+        DIR: ${{ github.workspace }}/${{ steps.prepare.outputs.folder }}
+        BRANCH: ${{ inputs.branch }}
+        FILE: ${{ inputs.file }}
+        YQ_PATH: ${{ inputs.path }}
+        TAG: ${{ steps.prepare.outputs.tag }}
+        FACTS: ${{ steps.facts-after.outputs.result }}
+        SOURCE: ${{ github.repository }}@${{ github.sha }}
+      run: bash "$GITHUB_ACTION_PATH/update-image-tag.sh" push
+
+    # Also after an error: the post step of actions/checkout does not remove the key files once the folder is gone.
+    - if: always() && steps.prepare.outputs.folder != ''
+      shell: bash
+      env:
+        DIR: ${{ github.workspace }}/${{ steps.prepare.outputs.folder }}
       run: bash "$GITHUB_ACTION_PATH/cleanup.sh"

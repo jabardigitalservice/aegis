@@ -78,4 +78,4 @@ If a workflow writes the new image tag into a manifest repository, use this acti
 - If one workflow deploys staging on a branch push and production on a release, select the file from the event. For example, the user gives `apps/web/staging/values.yaml` and `apps/web/production/values.yaml`. Then write `file: apps/web/${{ github.event_name == 'release' && 'production' || 'staging' }}/values.yaml`.
 - If the workflow sends a Telegram notification, use a `common/telegram-notify` step after this action, not the `telegram-*` inputs of `deploy/deploy-fe`. Then the message goes out after the manifest update.
 - It changes one value in one file per step. For more files, add more steps.
-- It needs mikefarah yq v4 on the runner. GitHub-hosted Ubuntu runners have it.
+- It needs a Linux runner with Docker, because it runs yq in a container.

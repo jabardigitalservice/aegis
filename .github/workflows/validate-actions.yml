@@ -159,23 +159,64 @@ jobs:
           git -C "$RUNNER_TEMP/seed" add values.yaml
           git -C "$RUNNER_TEMP/seed" -c user.name=ci -c user.email=ci@example.com commit -qm init
           git -C "$RUNNER_TEMP/seed" push -q origin main
-      # actions/checkout cannot clone a local repository, so this step makes the clone as it does.
-      # The full action needs a real deploy key. Test it by hand before a release.
-      - name: Clone, update, and clean up as the action does
+      # These steps are the steps of the action. actions/checkout cannot clone a local repository, so git clone stands in
+      # for it. The full action needs a real deploy key. Test it by hand before a release.
+      - id: prepare
         env:
-          FILE: values.yaml
-          YQ_PATH: .image.tag
           TAG: ''
-          BRANCH: main
-          SOURCE: ${{ github.repository }}@${{ github.sha }}
           EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
           SHA: ${{ github.sha }}
+        run: bash deploy/update-image-tag/prepare.sh
+      - name: Clone as actions/checkout does
+        env:
+          FOLDER: ${{ steps.prepare.outputs.folder }}
+        run: git clone -q --depth 1 --branch main "file://$RUNNER_TEMP/manifests.git" "$FOLDER"
+      - id: facts
+        uses: mikefarah/yq@f2944b823f84906a127dbd29e4c2a3e60c4e550e  # v4.54.3
+        env:
+          SCRIPT: ${{ steps.prepare.outputs.yq-facts }}
+          FOLDER: ${{ steps.prepare.outputs.folder }}
+          FILE: values.yaml
+          YQ_PATH: .image.tag
+          TAG: ${{ steps.prepare.outputs.tag }}
+        with:
+          cmd: sh -c "$SCRIPT"
+      - id: edit
+        env:
+          DIR: ${{ github.workspace }}/${{ steps.prepare.outputs.folder }}
+          BRANCH: main
+          FILE: values.yaml
+          YQ_PATH: .image.tag
+          TAG: ${{ steps.prepare.outputs.tag }}
+          FACTS: ${{ steps.facts.outputs.result }}
+        run: bash deploy/update-image-tag/update-image-tag.sh edit
+      - id: facts-after
+        if: steps.edit.outputs.changed == 'true'
+        uses: mikefarah/yq@f2944b823f84906a127dbd29e4c2a3e60c4e550e  # v4.54.3
+        env:
+          SCRIPT: ${{ steps.prepare.outputs.yq-facts }}
+          FOLDER: ${{ steps.prepare.outputs.folder }}
+          FILE: values.yaml
+          YQ_PATH: .image.tag
+          TAG: ${{ steps.prepare.outputs.tag }}
+        with:
+          cmd: sh -c "$SCRIPT"
+      - if: steps.edit.outputs.changed == 'true'
+        env:
+          DIR: ${{ github.workspace }}/${{ steps.prepare.outputs.folder }}
+          BRANCH: main
+          FILE: values.yaml
+          YQ_PATH: .image.tag
+          TAG: ${{ steps.prepare.outputs.tag }}
+          FACTS: ${{ steps.facts-after.outputs.result }}
+          SOURCE: ${{ github.repository }}@${{ github.sha }}
+        run: bash deploy/update-image-tag/update-image-tag.sh push
+      - name: Clean up, and the folder is gone
+        if: always()
+        env:
+          DIR: ${{ github.workspace }}/${{ steps.prepare.outputs.folder }}
         run: |
-          DIR=$(mktemp -d "$GITHUB_WORKSPACE/.aegis-update-image-tag.XXXXXX")
-          export DIR
-          git clone -q --depth 1 --branch "$BRANCH" "file://$RUNNER_TEMP/manifests.git" "$DIR"
-          bash deploy/update-image-tag/update-image-tag.sh
           bash deploy/update-image-tag/cleanup.sh
           test ! -e "$DIR"
       - name: The file has the immutable tag of this run, and only the tag changed
