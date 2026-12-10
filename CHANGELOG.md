@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.4.0](https://github.com/jabardigitalservice/aegis/compare/v1.3.0...v1.4.0) (2026-12-10)
+
+
+### Features
+
+* add deploy/update-image-tag ([86f1768](https://github.com/jabardigitalservice/aegis/commit/86f1768fd54b7721d9546efd08398f3603359390b892af792c38c9a4e695ecf3))
+
+
+### Bug Fixes
+
+* clone the manifest repository of update-image-tag with actions/checkout ([2007cac](https://github.com/jabardigitalservice/aegis/commit/2007cacee05aaa829b5678c4df4d2be35714f359eeb8d7fc0bd577d50f1abe79))
+* read the lines above the value without head -n 0 ([9ae4a1b](https://github.com/jabardigitalservice/aegis/commit/9ae4a1b4e6b64ff699a81f8f31f8771792b6e60623a48557001dee253ea2f8d6))
+* read the YAML of update-image-tag with the mikefarah/yq action ([0d37e69](https://github.com/jabardigitalservice/aegis/commit/0d37e69caf49bfdf5cfe2368578d5213ff09e787d750f0f851b100a700e24c5d))
+* retry a rejected push of update-image-tag with a rebase ([ee283ef](https://github.com/jabardigitalservice/aegis/commit/ee283ef844340aa592337c3ca839c77ae4bd8e6fe1800148d95ec90e2f61d19c))
+
 ## [1.3.0](https://github.com/jabardigitalservice/aegis/compare/v1.2.1...v1.3.0) (2026-12-10)
 
 
