@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/jabardigitalservice/aegis/compare/v1.4.0...v2.0.0) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* update-image-tag clones from gitlab.com when host is empty. A caller of v1.4.0 with a GitHub repository must set
+
+### Features
+
+* clone the manifest repository of update-image-tag over SSH from a git host ([896e62f](https://github.com/jabardigitalservice/aegis/commit/896e62f2d88c7af33cfdf6574ded25d7ed02487ee21ae3b04fd555206cdcfd6c))
+
 ## [1.4.0](https://github.com/jabardigitalservice/aegis/compare/v1.3.0...v1.4.0) (2026-12-10)
 
 

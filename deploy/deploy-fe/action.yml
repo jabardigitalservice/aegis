@@ -76,7 +76,7 @@ runs:
     # In a composite action, a local path (./fe/...) points to the caller repository, so Aegis actions are called by tag.
     # The release PR (release-please) increases the version, so it is the same as the deploy-fe version.
     - id: node
-      uses: jabardigitalservice/aegis/fe/setup-node-cache@v1.4.0  # x-release-please-version
+      uses: jabardigitalservice/aegis/fe/setup-node-cache@v2.0.0  # x-release-please-version
       with:
         node-version: ${{ inputs.node-version }}
         working-directory: ${{ inputs.working-directory }}
@@ -95,7 +95,7 @@ runs:
         fi
 
     - id: image
-      uses: jabardigitalservice/aegis/common/docker-build-push@v1.4.0  # x-release-please-version
+      uses: jabardigitalservice/aegis/common/docker-build-push@v2.0.0  # x-release-please-version
       with:
         registry: ${{ inputs.registry }}
         image: ${{ inputs.image }}
@@ -107,7 +107,7 @@ runs:
 
     # The default if is success(), so the notification goes out only after a successful image push.
     - if: inputs.telegram-token != ''
-      uses: jabardigitalservice/aegis/common/telegram-notify@v1.4.0  # x-release-please-version
+      uses: jabardigitalservice/aegis/common/telegram-notify@v2.0.0  # x-release-please-version
       with:
         token: ${{ inputs.telegram-token }}
         to: ${{ inputs.telegram-to }}
