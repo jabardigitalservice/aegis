@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Mencetak tag major (mis. v1) untuk tag rilis vX.Y.Z.
-# Tag lain (pre-release seperti v1.3.0-rc.1, atau bukan semver) tidak mencetak apa pun.
+# Prints the major tag (for example v1) for a release tag vX.Y.Z.
+# For other tags (a pre-release such as v1.3.0-rc.1, or not semver), it prints nothing.
 set -euo pipefail
 
 if [[ "${1:-}" =~ ^(v[0-9]+)\.[0-9]+\.[0-9]+$ ]]; then

@@ -21,11 +21,11 @@ jobs:
           args: -color
       - name: shellcheck
         run: git ls-files -z '*.sh' | xargs -0 shellcheck
-      - name: Tes tag major saat rilis
+      - name: Test the major tag at release
         run: bash tests/release/major-tag.test.sh
-      - name: Tes cek domain internal
+      - name: Test the internal domain check
         run: bash tests/lint/check-internal-domain.test.sh
-      - name: Cek domain internal
+      - name: Internal domain check
         run: bash .github/scripts/check-internal-domain.sh
 
   test-fe-setup-node-cache:
@@ -40,7 +40,7 @@ jobs:
         with:
           node-version: 22.11.0
           working-directory: tests/fixtures/${{ matrix.fixture }}
-      - name: Node sesuai input dan dependency ter-install
+      - name: Node matches the input and the dependencies are installed
         working-directory: tests/fixtures/${{ matrix.fixture }}
         run: |
           test "$(node -v)" = "v22.11.0"
@@ -55,7 +55,7 @@ jobs:
           - 5000:5000
     steps:
       - uses: actions/checkout@v7
-      - name: Aturan tag
+      - name: Tag rules
         run: bash tests/common/docker-build-push/resolve-tags.test.sh
       - id: build
         uses: ./common/docker-build-push
@@ -65,9 +65,9 @@ jobs:
           username: ci
           password: ci
           context: tests/fixtures/docker
-          # Registry uji ada di localhost runner.
+          # The test registry is on localhost of the runner.
           driver-opts: network=host
-      - name: Semua tag ada di registry
+      - name: All tags are in the registry
         env:
           TAGS: ${{ steps.build.outputs.tags }}
         run: |
@@ -82,30 +82,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Format pesan
+      - name: Message format
         run: bash tests/common/telegram-notify/build-message.test.sh
       - id: secret
-        name: Cek secret bot
+        name: Bot secret check
         env:
-          # Kosong di PR dari fork atau jika secret belum diset.
+          # Empty in a PR from a fork, or if the secret is not set.
           TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
         run: |
           if [ -n "$TOKEN" ]; then
-            echo "ada=true" >> "$GITHUB_OUTPUT"
+            echo "present=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::Secret TELEGRAM_TOKEN tidak tersedia, pengiriman pesan sungguhan dilewati"
+            echo "::notice::The TELEGRAM_TOKEN secret is not available, so the real send is skipped"
           fi
-      - if: steps.secret.outputs.ada == 'true'
+      - if: steps.secret.outputs.present == 'true'
         uses: ./common/telegram-notify
         with:
           token: ${{ secrets.TELEGRAM_TOKEN }}
           to: ${{ secrets.TELEGRAM_TO }}
           topic-id: ${{ secrets.TELEGRAM_TOPIC_ID }}
-          # Karakter khusus HTML dan template: pesan harus tetap terkirim dan tampil apa adanya.
-          service: aegis uji CI <a & b> {{x}}
+          # Special HTML and template characters: the message must still go out and show them as written.
+          service: aegis CI test <a & b> {{x}}
 
   test-deploy-deploy-fe:
-    # Hanya di PR: saat PR rilis di-merge ke main, deploy-fe sudah menunjuk tag vX.Y.Z yang baru sedang dibuat workflow release-please.
+    # PRs only: when the release PR is merged to main, deploy-fe already points to the new vX.Y.Z tag that the release-please workflow is creating.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     services:
@@ -118,8 +118,8 @@ jobs:
       - id: deploy
         uses: ./deploy/deploy-fe
         env:
-          # Env build dari step pemanggil harus sampai ke script build.
-          APP_MESSAGE: halo-aegis
+          # The build env from the calling step must reach the build script.
+          APP_MESSAGE: hello-aegis
         with:
           registry: localhost:5000
           image: aegis/deploy-fe
@@ -127,9 +127,9 @@ jobs:
           password: ci
           node-version: 22.11.0
           working-directory: tests/fixtures/fe-app
-          # Registry uji ada di localhost runner.
+          # The test registry is on localhost of the runner.
           driver-opts: network=host
-      - name: Semua tag ada di registry dan berisi hasil build
+      - name: All tags are in the registry and contain the build output
         env:
           TAGS: ${{ steps.deploy.outputs.tags }}
           CACHE_HIT: ${{ steps.deploy.outputs.cache-hit }}
@@ -140,5 +140,5 @@ jobs:
           for tag in "${tags[@]}"; do
             docker rmi "$tag"
             docker pull "$tag"
-            docker run --rm "$tag" cat /site/index.html | grep -q halo-aegis
+            docker run --rm "$tag" cat /site/index.html | grep -q hello-aegis
           done

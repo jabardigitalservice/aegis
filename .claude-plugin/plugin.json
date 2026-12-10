@@ -1,7 +1,7 @@
 {
   "name": "aegis",
   "version": "1.2.1",
-  "description": "Memandu AI agent memakai composite action Aegis di workflow GitHub Actions.",
+  "description": "Guides AI agents to use the Aegis composite actions in GitHub Actions workflows.",
   "author": {
     "name": "jabardigitalservice"
   },

@@ -1,19 +1,19 @@
 name: Setup Node + cache
-description: Menyiapkan Node.js, memulihkan cache dependency, lalu meng-install dependency dari lockfile (npm atau pnpm).
+description: Sets up Node.js, restores the dependency cache, and installs the dependencies from the lockfile (npm or pnpm).
 
 inputs:
   node-version:
-    description: Versi Node.js, mis. 22, 22.11.0, atau lts/*.
+    description: Node.js version, for example 22, 22.11.0, or lts/*.
     required: false
     default: lts/*
   working-directory:
-    description: Folder proyek yang berisi package.json dan lockfile.
+    description: Project folder that contains package.json and the lockfile.
     required: false
     default: .
 
 outputs:
   cache-hit:
-    description: true jika cache dependency ditemukan.
+    description: true for a dependency cache hit.
     value: ${{ steps.node.outputs.cache-hit }}
 
 runs:
@@ -30,11 +30,11 @@ runs:
           echo "name=npm" >> "$GITHUB_OUTPUT"
           echo "lockfile=package-lock.json" >> "$GITHUB_OUTPUT"
         else
-          echo "::error::Tidak ada pnpm-lock.yaml atau package-lock.json di $PWD"
+          echo "::error::No pnpm-lock.yaml or package-lock.json in $PWD"
           exit 1
         fi
 
-    # Versi pnpm dibaca dari field packageManager di package.json.
+    # The pnpm version comes from the packageManager field in package.json.
     - if: steps.pm.outputs.name == 'pnpm'
       uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
       with:

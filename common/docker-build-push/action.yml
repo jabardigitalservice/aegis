@@ -1,35 +1,35 @@
 name: Docker build & push
-description: Membangun image Docker dengan cache layer di registry, lalu mem-push semua tag yang diturunkan dari event (release vX.Y.Z atau push branch).
+description: Builds a Docker image with a layer cache in the registry, then pushes all tags for the event (release vX.Y.Z or branch push).
 
 inputs:
   registry:
-    description: Host registry, mis. registry.example.com.
+    description: Registry host, for example registry.example.com.
     required: true
   image:
-    description: Nama image tanpa host registry, mis. proyek/app.
+    description: Image name without the registry host, for example project/app.
     required: true
   username:
-    description: Username registry.
+    description: Registry username.
     required: true
   password:
-    description: Password atau token registry.
+    description: Registry password or token.
     required: true
   context:
     description: Build context.
     required: false
     default: .
   file:
-    description: Path Dockerfile. Kosongkan untuk memakai Dockerfile di dalam context.
+    description: Path of the Dockerfile. Leave empty to use the Dockerfile in the context.
     required: false
     default: ''
   driver-opts:
-    description: Opsi driver buildx, mis. network=host agar buildkit bisa menjangkau registry di localhost.
+    description: Options for the buildx driver, for example network=host, so buildkit can connect to a registry on localhost.
     required: false
     default: ''
 
 outputs:
   tags:
-    description: Daftar tag yang di-push, dipisah koma.
+    description: The pushed tags, comma-separated.
     value: ${{ steps.tags.outputs.list }}
 
 runs:
@@ -60,7 +60,7 @@ runs:
         username: ${{ inputs.username }}
         password: ${{ inputs.password }}
 
-    # Image di-load ke Docker lokal dulu, bukan langsung di-push, supaya bisa dicek sebelum push.
+    # The image goes into the local Docker first, not straight to the registry, so it can be examined before the push.
     - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
       with:
         context: ${{ inputs.context }}

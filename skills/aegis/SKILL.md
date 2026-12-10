@@ -1,66 +1,66 @@
 ---
 name: aegis
-description: Composite action Aegis untuk workflow GitHub Actions. Pakai saat menulis workflow CI/CD.
+description: Aegis composite actions for GitHub Actions workflows. Use when you write a CI/CD workflow.
 ---
 
 # Aegis
 
-Setiap langkah workflow yang tercakup indeks di bawah dipanggil lewat action Aegis, supaya semua repo jabardigitalservice berbagi satu implementasi yang sudah diuji.
+Each workflow step that the index below covers calls an Aegis action. All jabardigitalservice repositories then share one tested implementation.
 
-## Langkah
+## Steps
 
-1. **Cocokkan.** Petakan setiap langkah workflow yang dibutuhkan ke indeks action. Langkah yang tidak cocok dengan action mana pun ditulis sebagai step biasa. Selesai ketika setiap langkah sudah punya pasangan action atau dinyatakan step biasa.
-2. **Pilih versi.** Satu bentuk versi untuk semua action Aegis di workflow:
+1. Match. Map each workflow step that you need to the action index. Write a step that matches no action as a normal step. When each workflow step has an action or is marked as a normal step, this step is done.
+2. Select the version. Use one version form for all Aegis actions in the workflow:
 
-   - `@v1`: default. Selalu menunjuk rilis `v1.x.y` terbaru.
-   - `@vX.Y.Z`, tag penuh rilis terakhir: bila user butuh build yang tidak berubah (mis. workflow production) atau meminta pin versi. Tag penuh Aegis tetap di commit rilisnya; yang bergeser hanya tag major `v1`.
-   - `@<sha>  # vX.Y.Z`: bila user atau kebijakan repo pemakai mewajibkan pin SHA.
+   - `@v1`: the default. It always points to the latest `v1.x.y` release.
+   - `@vX.Y.Z`, the full tag of the latest release: if the user needs a build that does not change (for example a production workflow) or asks for a pinned version, use this form. A full Aegis tag stays on its release commit. Only the major tag `v1` moves.
+   - `@<sha>  # vX.Y.Z`: if the user or the policy of the caller repository requires a SHA pin, use this form.
 
-   Dua bentuk terakhir butuh tag dan SHA commit rilis terakhir. Ambil dari baris output perintah ini (kolom 1 SHA, kolom 2 tag; pre-release disaring):
+   The last two forms need the tag and the commit SHA of the latest release. Get them from the output line of this command. Column 1 is the SHA, column 2 is the tag, and pre-releases are filtered out:
 
    ```bash
    git ls-remote --tags --refs --sort=-version:refname git@github.com:jabardigitalservice/aegis.git 'refs/tags/v*.*.*' | grep -E 'refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$' | head -1
    ```
 
-   Jika gagal (mis. tanpa kunci SSH), pakai `gh`: tag dari `gh api repos/jabardigitalservice/aegis/releases/latest --jq .tag_name`, lalu SHA dari `gh api repos/jabardigitalservice/aegis/commits/<tag> --jq .sha`. Jika keduanya gagal, pakai `@v1` dan sebutkan bahwa versi penuh belum dicek. Selesai ketika bentuk versi sesuai kebutuhan user (pin diminta → tag penuh atau SHA) dan dipakai sama di setiap `uses` Aegis.
-3. **Tulis step-nya.** `uses: jabardigitalservice/aegis/<domain>/<action>@<versi>`, isi setiap input wajib dari indeks, dan ambil kredensial dari `secrets.*`. Trigger, `concurrency`, `environment`, dan `permissions` ditulis di workflow, karena composite action tidak bisa mengaturnya. Selesai ketika setiap input wajib di indeks terisi.
-4. **Input opsional.** Butuh input di luar indeks (path Dockerfile, versi Node, dll.)? Baca `action.yml` action itu, sumber kebenaran semua input:
+   If the command fails (for example, without an SSH key), use `gh`. Get the tag from `gh api repos/jabardigitalservice/aegis/releases/latest --jq .tag_name`, then the SHA from `gh api repos/jabardigitalservice/aegis/commits/<tag> --jq .sha`. If both fail, use `@v1` and tell the user that you did not look up the full version. A pin request gets a full tag or a SHA. When the version form matches what the user needs and each Aegis `uses` has the same version, this step is done.
+3. Write the step. Use `uses: jabardigitalservice/aegis/<domain>/<action>@<version>`, set each required input from the index, and take credentials from `secrets.*`. Write the trigger, `concurrency`, `environment`, and `permissions` in the workflow, because a composite action cannot set them. When each required input in the index has a value, this step is done.
+4. Optional inputs. The index does not list all inputs, for example the Dockerfile path or the Node version. If you need such an input, read the `action.yml` of that action. It is the source of truth for all inputs:
 
-   - Skill ini terpasang sebagai plugin: `../../<domain>/<action>/action.yml` relatif terhadap folder skill ini. Isinya rilis `v1` saat plugin terakhir dipasang atau di-update.
-   - Selain itu: `gh api 'repos/jabardigitalservice/aegis/contents/<domain>/<action>/action.yml?ref=<ref>' --jq .content | base64 -d`, dengan `<ref>` berupa `v1`, tag penuh, atau SHA yang dipilih di langkah 2 (tanpa komentar versi).
+   - If this skill is installed as a plugin: `../../<domain>/<action>/action.yml` from the folder of this skill. It contains the `v1` release from the last plugin install or update.
+   - In other cases: `gh api 'repos/jabardigitalservice/aegis/contents/<domain>/<action>/action.yml?ref=<ref>' --jq .content | base64 -d`. Here `<ref>` is `v1`, the full tag, or the SHA from step 2 (without the version comment).
 
-   Jika tidak bisa dibaca, pakai hanya input yang ada di indeks dan sebutkan bahwa input lain belum dicek.
+   If you cannot read the file, use only the inputs in the index. Tell the user that you did not look up the other inputs.
 
-## Indeks action
+## Action index
 
 ### `fe/setup-node-cache`
 
-Pakai saat proyek Node (npm atau pnpm) perlu Node.js dan install dependency dengan cache.
+If a Node project (npm or pnpm) needs Node.js and a dependency install with a cache, use this action.
 
-- Input wajib: tidak ada. Opsional: `node-version` (default `lts/*`), `working-directory` (default `.`).
-- Package manager dideteksi dari lockfile. Proyek pnpm wajib punya field `packageManager` di `package.json`.
+- Required inputs: none. Optional: `node-version` (default `lts/*`), `working-directory` (default `.`).
+- The action finds the package manager from the lockfile. A pnpm project must have the `packageManager` field in `package.json`.
 
 ### `common/docker-build-push`
 
-Pakai saat build image dari Dockerfile lalu push ke registry.
+Use it to build an image from a Dockerfile and push it to a registry.
 
-- Input wajib: `registry` (host, mis. `registry.example.com`), `image` (tanpa host, mis. `proyek/app`), `username`, `password`.
-- Tag dari event: release `vX.Y.Z` → `X.Y.Z` dan `latest`; push branch dan event lain → `<branch>-<sha7>` dan `<branch>-latest`.
-- Build aplikasi (mis. `flutter build web`) dijalankan sebagai step sebelum action ini.
+- Required inputs: `registry` (host, for example `registry.example.com`), `image` (without the host, for example `project/app`), `username`, `password`.
+- Tags from the event: a release `vX.Y.Z` gives `X.Y.Z` and `latest`. A branch push and other events give `<branch>-<sha7>` and `<branch>-latest`.
+- Run the application build (for example `flutter build web`) as a step before this action.
 
 ### `common/telegram-notify`
 
-Pakai saat workflow mengirim notifikasi deploy ke Telegram, biasanya sebagai step terakhir setelah deploy berhasil.
+If the workflow sends a deploy notification to Telegram, use this action. It is usually the last step after a successful deploy.
 
-- Input wajib: `token`, `to` (chat ID), `service` (nama service di pesan). Opsional: `topic-id` (grup forum), `environment` (default `production` saat release, nama branch saat push).
-- Teks pesan berformat JSA tetap (environment, actor, service, link commit); tidak ada input untuk mengganti teksnya.
-- Butuh runner Linux dengan Docker.
+- Required inputs: `token`, `to` (chat ID), `service` (service name in the message). Optional: `topic-id` (forum group), `environment` (default `production` for a release, the branch name for a push).
+- The message text has the fixed JSA format (environment, actor, service, commit link). No input changes the text.
+- It needs a Linux runner with Docker.
 
 ### `deploy/deploy-fe`
 
-Pakai saat proyek frontend Node (npm atau pnpm) di-build lalu dikemas ke image dan di-push, sebagai satu step pengganti `fe/setup-node-cache` + step build + `common/docker-build-push`. Pakai kedua action itu terpisah jika perlu step lain (lint, tes) setelah install.
+If a Node frontend project (npm or pnpm) is built, packed into an image, and pushed, use this action. It is one step that replaces `fe/setup-node-cache`, a build step, and `common/docker-build-push`. If you need other steps (lint, tests) after the install, use those two actions separately.
 
-- Input wajib: `registry` (host), `image` (tanpa host, mis. `proyek/app`), `username`, `password`. Opsional: `build-script` (default `build`), `working-directory` (default `.`, juga jadi build context Docker).
-- Env build (mis. `VITE_API_URL`) diberikan lewat `env:` pada step ini.
-- Dockerfile proyek menyalin hasil build (mis. `dist/`) ke image. Tag sama dengan `common/docker-build-push`.
-- Notifikasi deploy ke Telegram: isi `telegram-token`, `telegram-to`, dan bila grup forum `telegram-topic-id` dari `secrets.*`; `telegram-service` default nama repo. Terkirim setelah push berhasil dan butuh runner Linux dengan Docker; tanpa `telegram-token` dilewati. Notifikasi ini menggantikan step `common/telegram-notify` setelah `deploy-fe`.
+- Required inputs: `registry` (host), `image` (without the host, for example `project/app`), `username`, `password`. Optional: `build-script` (default `build`), `working-directory` (default `.`, also the Docker build context).
+- Give the build env (for example `VITE_API_URL`) with `env:` on this step.
+- The Dockerfile of the project copies the build output (for example `dist/`) into the image. The tags are the same as for `common/docker-build-push`.
+- Deploy notification to Telegram: set `telegram-token`, `telegram-to`, and for a forum group `telegram-topic-id`, from `secrets.*`. `telegram-service` defaults to the repository name. The notification goes out after a successful push and needs a Linux runner with Docker. Without `telegram-token`, the action skips it. This notification replaces a `common/telegram-notify` step after `deploy-fe`.

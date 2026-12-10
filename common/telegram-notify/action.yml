@@ -1,22 +1,22 @@
 name: Telegram notify
-description: Mengirim notifikasi deploy format JSA (environment, actor, nama service, link commit) ke chat atau topik Telegram.
+description: Sends a JSA-format deploy notification (environment, actor, service name, commit link) to a Telegram chat or topic.
 
 inputs:
   token:
-    description: Token bot Telegram.
+    description: Telegram bot token.
     required: true
   to:
-    description: Chat ID tujuan.
+    description: Target chat ID.
     required: true
   topic-id:
-    description: ID topik (message_thread_id) di grup forum. Kosongkan untuk chat biasa.
+    description: Topic ID (message_thread_id) in a forum group. Leave empty for a normal chat.
     required: false
     default: ''
   service:
-    description: Nama service yang di-deploy, mis. REALTIME services.
+    description: Name of the deployed service, for example REALTIME services.
     required: true
   environment:
-    description: Environment di pesan. Kosongkan untuk production saat release, atau nama branch saat push.
+    description: Environment in the message. Leave empty to use production for a release, or the branch name for a push.
     required: false
     default: ''
 
@@ -35,9 +35,9 @@ runs:
         ENVIRONMENT: ${{ inputs.environment }}
         TOKEN: ${{ inputs.token }}
       run: |
-        # Token bisa datang dari selain secrets.* (mis. output step lain), jadi di-mask eksplisit.
+        # The token can come from a source other than secrets.* (for example a step output), so it is masked explicitly.
         echo "::add-mask::$TOKEN"
-        # Delimiter acak: nilai input yang berisi baris delimiter tidak bisa menyisipkan output lain.
+        # Random delimiter: an input value that contains a delimiter line cannot add other outputs.
         delimiter="AEGIS_$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')"
         {
           echo "text<<$delimiter"
@@ -45,7 +45,7 @@ runs:
           echo "$delimiter"
         } >> "$GITHUB_OUTPUT"
 
-    # Gagal (exit 1) jika Telegram menolak, mis. token atau chat ID salah.
+    # Fails (exit 1) if Telegram rejects the message, for example for a wrong token or chat ID.
     - uses: appleboy/telegram-action@68ac04bda0e0f4755e24649161566b4b6732cc83  # v1.1.2
       with:
         token: ${{ inputs.token }}

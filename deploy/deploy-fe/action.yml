@@ -1,80 +1,80 @@
 name: Deploy FE
-description: Menyiapkan Node dan dependency, menjalankan script build frontend, lalu membangun dan mem-push image yang berisi hasil build, dan bila diminta mengirim notifikasi deploy ke Telegram.
+description: Sets up Node and the dependencies, runs the frontend build script, builds and pushes an image with the build output, and optionally sends a deploy notification to Telegram.
 
 inputs:
   registry:
-    description: Host registry, mis. registry.example.com.
+    description: Registry host, for example registry.example.com.
     required: true
   image:
-    description: Nama image tanpa host registry, mis. proyek/app.
+    description: Image name without the registry host, for example project/app.
     required: true
   username:
-    description: Username registry.
+    description: Registry username.
     required: true
   password:
-    description: Password atau token registry.
+    description: Registry password or token.
     required: true
   node-version:
-    description: Versi Node.js, mis. 22, 22.11.0, atau lts/*.
+    description: Node.js version, for example 22, 22.11.0, or lts/*.
     required: false
     default: lts/*
   working-directory:
-    description: Folder proyek yang berisi package.json dan lockfile.
+    description: Project folder that contains package.json and the lockfile.
     required: false
     default: .
   build-script:
-    description: Nama script di package.json yang menghasilkan build.
+    description: Name of the package.json script that makes the build.
     required: false
     default: build
   context:
-    description: Build context Docker. Kosongkan untuk memakai working-directory.
+    description: Docker build context. Leave empty to use working-directory.
     required: false
     default: ''
   file:
-    description: Path Dockerfile. Kosongkan untuk memakai Dockerfile di dalam context.
+    description: Path of the Dockerfile. Leave empty to use the Dockerfile in the context.
     required: false
     default: ''
   driver-opts:
-    description: Opsi driver buildx, mis. network=host agar buildkit bisa menjangkau registry di localhost.
+    description: Options for the buildx driver, for example network=host, so buildkit can connect to a registry on localhost.
     required: false
     default: ''
   telegram-token:
-    description: Token bot Telegram. Kosongkan untuk melewati notifikasi deploy.
+    description: Telegram bot token. Leave empty to skip the deploy notification.
     required: false
     default: ''
   telegram-to:
-    description: Chat ID Telegram tujuan notifikasi.
+    description: Target Telegram chat ID.
     required: false
     default: ''
   telegram-topic-id:
-    description: ID topik (message_thread_id) di grup forum Telegram. Kosongkan untuk chat biasa.
+    description: Topic ID (message_thread_id) in a Telegram forum group. Leave empty for a normal chat.
     required: false
     default: ''
   telegram-service:
-    description: Nama service di notifikasi. Kosongkan untuk memakai nama repo.
+    description: Service name in the message. Leave empty to use the repository name.
     required: false
     default: ''
 
 outputs:
   tags:
-    description: Daftar tag yang di-push, dipisah koma.
+    description: The pushed tags, comma-separated.
     value: ${{ steps.image.outputs.tags }}
   cache-hit:
-    description: true jika cache dependency ditemukan.
+    description: true for a dependency cache hit.
     value: ${{ steps.node.outputs.cache-hit }}
 
 runs:
   using: composite
   steps:
-    # Dicek sebelum build: tanpa ini, salah konfigurasi baru gagal setelah image ter-push.
+    # Examined before the build. Without this step, a wrong configuration fails only after the image push.
     - if: inputs.telegram-token != '' && inputs.telegram-to == ''
       shell: bash
       run: |
-        echo "::error::telegram-to wajib diisi bila telegram-token diisi."
+        echo "::error::telegram-to is required when telegram-token is set."
         exit 1
 
-    # Path lokal (./fe/...) di composite action menunjuk ke repo pemakai, jadi action Aegis dipanggil lewat tag.
-    # Versinya dinaikkan PR rilis (release-please) agar sama dengan versi deploy-fe.
+    # In a composite action, a local path (./fe/...) points to the caller repository, so Aegis actions are called by tag.
+    # The release PR (release-please) increases the version, so it is the same as the deploy-fe version.
     - id: node
       uses: jabardigitalservice/aegis/fe/setup-node-cache@v1.2.1  # x-release-please-version
       with:
@@ -86,7 +86,7 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       env:
         SCRIPT: ${{ inputs.build-script }}
-      # fe/setup-node-cache sudah memastikan salah satu lockfile ada.
+      # fe/setup-node-cache already made sure that one of the lockfiles exists.
       run: |
         if [ -f pnpm-lock.yaml ]; then
           pnpm run "$SCRIPT"
@@ -105,7 +105,7 @@ runs:
         file: ${{ inputs.file }}
         driver-opts: ${{ inputs.driver-opts }}
 
-    # Default if: success(), jadi notifikasi hanya terkirim setelah push image berhasil.
+    # The default if is success(), so the notification goes out only after a successful image push.
     - if: inputs.telegram-token != ''
       uses: jabardigitalservice/aegis/common/telegram-notify@v1.2.1  # x-release-please-version
       with:
