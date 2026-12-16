@@ -65,7 +65,7 @@ npx skills@latest add jabardigitalservice/aegis -a <agent>
 
 To update in Claude Code, run `claude plugin update aegis@aegis`. In other agents, run the install command again.
 
-In Claude Code, the plugin content comes from the `v1` tag, not from `main`. The skill and the actions always have the same version. An index entry for a new action reaches users with the next release. Other agents read the default branch, so their skill can name an action that is not released yet.
+In Claude Code, the plugin content comes from the `v2` tag, not from `main`. The skill and the actions always have the same version. An index entry for a new action reaches users with the next release. Other agents read the default branch, so their skill can name an action that is not released yet.
 
 ## Actions
 
