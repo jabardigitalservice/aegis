@@ -1,0 +1,47 @@
+name: Vault inject secrets
+description: Reads secrets from HashiCorp Vault (KV v2) with a GitHub OIDC login, masks them, and exports them as environment variables for the later steps of the job.
+
+inputs:
+  url:
+    description: Address of the Vault server, for example https://vault.example.com.
+    required: true
+  role:
+    description: Vault role of the JWT auth method that this workflow logs in with.
+    required: true
+  path:
+    description: Mount of the GitHub login (JWT auth method) in Vault.
+    required: false
+    default: github
+  secrets:
+    description: The keys to read, one entry per line in the form <path> <key> | <ENV_NAME>. The path has /data/ after the mount, for example secret/data/<owner>/<repository>/prod DB_URL | DATABASE_URL.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      env:
+        VAULT_URL: ${{ inputs.url }}
+        AUTH_PATH: ${{ inputs.path }}
+        ROLE: ${{ inputs.role }}
+        SECRETS: ${{ inputs.secrets }}
+      run: bash "$GITHUB_ACTION_PATH/check.sh"
+
+    # Masks each line of each value before the export. Fails if the login is rejected, or if a path or a key does not exist.
+    - id: vault
+      uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc  # v4.0.0
+      with:
+        method: jwt
+        path: ${{ inputs.path }}
+        url: ${{ inputs.url }}
+        role: ${{ inputs.role }}
+        secrets: ${{ steps.check.outputs.secrets }}
+
+    # For a path that the policy does not allow, vault-action prints only "Response code 403 (Forbidden)", without the path.
+    - if: failure() && steps.vault.outcome == 'failure'
+      shell: bash
+      env:
+        ROLE: ${{ inputs.role }}
+      run: |
+        echo "::notice::If the error is only 'Response code 403 (Forbidden)', the policy of the Vault role '$ROLE' does not allow a path in secrets. Make sure that the path has no typing error, or ask a Vault administrator to add the path to the policy."

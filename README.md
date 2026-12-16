@@ -65,7 +65,7 @@ npx skills@latest add jabardigitalservice/aegis -a <agent>
 
 To update in Claude Code, run `claude plugin update aegis@aegis`. In other agents, run the install command again.
 
-In Claude Code, the plugin content comes from the `v1` tag, not from `main`. The skill and the actions always have the same version. An index entry for a new action reaches users with the next release. Other agents read the default branch, so their skill can name an action that is not released yet.
+In Claude Code, the plugin content comes from the `v2` tag, not from `main`. The skill and the actions always have the same version. An index entry for a new action reaches users with the next release. Other agents read the default branch, so their skill can name an action that is not released yet.
 
 ## Actions
 
@@ -74,6 +74,7 @@ In Claude Code, the plugin content comes from the `v1` tag, not from `main`. The
 | [`fe/setup-node-cache`](#fesetup-node-cache) | Sets up Node.js and the dependency cache, then installs from the lockfile |
 | [`common/docker-build-push`](#commondocker-build-push) | Builds a Docker image with a layer cache, then pushes all tags to the registry |
 | [`common/telegram-notify`](#commontelegram-notify) | Sends a JSA-format deploy notification to Telegram |
+| [`common/vault-inject-secrets`](#commonvault-inject-secrets) | Reads secrets from HashiCorp Vault with a GitHub OIDC login and exports them as environment variables |
 | [`deploy/deploy-fe`](#deploydeploy-fe) | Sets up Node, builds the frontend, builds and pushes the image, and optionally sends a Telegram notification, in one step |
 | [`deploy/update-image-tag`](#deployupdate-image-tag) | Sets the image tag in a YAML file of a manifest repository, then commits and pushes with a deploy key |
 
@@ -190,28 +191,140 @@ The default environment is `production` for a release and the branch name for a 
     service: REALTIME services
 ```
 
+### common/vault-inject-secrets
+
+The action reads secrets from the KV v2 engine of HashiCorp Vault and exports them as environment variables for the later steps of the job. It calls [`hashicorp/vault-action`](https://github.com/hashicorp/vault-action), which masks each value in the log.
+
+The login uses GitHub OIDC: GitHub signs a short-lived ID token for the job, and Vault examines it. The repository stores no Vault credential, so the action has no input for a Vault token. The job needs the `id-token: write` permission. A pull request from a fork does not get an ID token.
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `url` | required | Address of the Vault server, for example `https://vault.example.com`. Its certificate must come from a public certificate authority |
+| `role` | required | Vault role that the workflow logs in with. One role serves all repositories of the organization |
+| `path` | `github` | Mount of the GitHub login in Vault |
+| `secrets` | required | The keys to read, one entry per line: `<path> <key> \| <ENV_NAME>` |
+
+The path in `secrets` is the API path, with `/data/` after the mount. For the Vault secret `<organization>/web/prod` in the mount `secret`, write `secret/data/<organization>/web/prod`. The key `*` exports all keys of the path.
+
+An entry cannot span two lines. A `;` at the end of an entry is optional. To write two entries on one line, put a `;` between them.
+
+Each repository can read two groups of paths: its own path `secret/data/<organization>/<repository>/*`, and the shared path `secret/data/<organization>/shared/*`.
+
+Example: the database URL comes from the path of the repository. The registry credentials come from the shared path. Replace `<organization>` with the name of your GitHub organization, and `<organization-role>` with the name of its Vault role.
+
+```yaml
+jobs:
+  deploy:
+    runs-on: self-hosted
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jabardigitalservice/aegis/common/vault-inject-secrets@v2
+        with:
+          url: ${{ vars.VAULT_ADDR }}
+          role: <organization-role>
+          secrets: |
+            secret/data/${{ github.repository }}/prod DB_URL | DATABASE_URL
+            secret/data/<organization>/shared/registry DOCKER_USER | DOCKER_USER
+            secret/data/<organization>/shared/registry DOCKER_PASS | DOCKER_PASS
+      - uses: jabardigitalservice/aegis/common/docker-build-push@v2
+        with:
+          registry: registry.example.com
+          image: <project>/<image>
+          username: ${{ env.DOCKER_USER }}
+          password: ${{ env.DOCKER_PASS }}
+      - run: ./migrate.sh  # A script of your project that reads DATABASE_URL.
+```
+
+Behavior:
+
+- Each later step in the job can read the variables, also the install scripts of npm packages. Call the action immediately before the steps that need the values.
+- A frontend build writes its variables (for example `VITE_API_URL`) into public files. Do not give a secret value to a frontend build.
+- With the key `*`, each person who can write to the path can also set other variables in the job, for example `LD_PRELOAD`. Name the keys one by one if other people can write to the path.
+- If a path has no `/data/`, the action stops before the login and names the path.
+- If Vault rejects the login, or if a path or a key does not exist, the action stops with an error and exports nothing.
+- If the error is only `Response code 403 (Forbidden)`, the policy of the Vault role does not allow a path in `secrets`. Make sure that the path has no typing error, or ask a Vault administrator to add the path to the policy.
+- If the error is `failed to retrieve vault token`, Vault rejected the login. With code 403, Vault has no login at the mount in `path`. With code 400, the role does not exist or its claims do not match the job.
+
+#### Set up Vault
+
+A Vault administrator does these steps. The Vault server must have HTTPS access to `token.actions.githubusercontent.com`, because it gets the public keys of GitHub there. In the commands, replace `<organization>` and `<organization-role>` with the same names as in the workflow.
+
+1. Turn on the GitHub login. Do this one time for each Vault server:
+
+   ```bash
+   vault auth enable -path=github jwt
+   vault write auth/github/config \
+     oidc_discovery_url=https://token.actions.githubusercontent.com \
+     bound_issuer=https://token.actions.githubusercontent.com
+   ```
+
+2. Make one policy for all repositories of the organization. Vault puts the name of the repository that logs in (for example `<organization>/web`) into the first path. The accessor is the ID that Vault gave to the mount `github`:
+
+   ```bash
+   accessor=$(vault read -field=accessor sys/auth/github)
+   vault policy write <organization-role> - <<EOF
+   path "secret/data/{{identity.entity.aliases.$accessor.metadata.repository}}/*" {
+     capabilities = ["read"]
+   }
+   path "secret/data/<organization>/shared/*" {
+     capabilities = ["read"]
+   }
+   EOF
+   ```
+
+3. Make one role for all repositories of the organization. `claim_mappings` gives the repository name to the policy:
+
+   ```bash
+   vault write auth/github/role/<organization-role> - <<'EOF'
+   {
+     "role_type": "jwt",
+     "user_claim": "repository",
+     "bound_audiences": ["https://github.com/<organization>"],
+     "bound_claims": { "repository_owner": "<organization>" },
+     "claim_mappings": { "repository": "repository" },
+     "token_policies": ["<organization-role>"],
+     "token_ttl": "5m",
+     "token_max_ttl": "5m"
+   }
+   EOF
+   ```
+
+Always set `repository_owner` in `bound_claims`. GitHub signs the ID tokens of all organizations, and a workflow of any organization can request a token for any audience. Thus `bound_audiences` alone does not protect the role. Without `repository_owner`, a repository of another organization can log in and read the shared path.
+
+Keep the token time short, because the action does not revoke the Vault token after the job.
+
+> [!WARNING]
+> - A job on any branch of a repository can read all paths of that repository, also `/prod`. The role does not examine the branch or the environment.
+> - If the organization has a repository with the name `shared`, its own path is the shared path. All repositories can then read the secrets of that repository.
+
 ### deploy/deploy-fe
 
 This action joins `fe/setup-node-cache` and `common/docker-build-push` in one step. It sets up Node and the dependencies, and runs the build script with the package manager of the project (`npm run build` or `pnpm run build`). Then it builds and pushes the image. The Dockerfile of the project copies the build output into the image. The tag rules are the same as for `common/docker-build-push`.
 
 Give the env that the build needs (for example `VITE_API_URL`) with `env:` on this step. The actions inside are called at the same version as `deploy-fe`.
 
-If `telegram-token` has a value, `deploy-fe` sends a deploy notification with [`common/telegram-notify`](#commontelegram-notify) after a successful image push. The format and the environment rule are the same as for that action. If `telegram-token` has a value, `telegram-to` is required, and the action examines it before the build. The notification needs a Linux runner with Docker. Without `telegram-token`, the action skips the notification.
+If the input or Vault supplies a Telegram token, `deploy-fe` sends a deploy notification with [`common/telegram-notify`](#commontelegram-notify) after a successful image push. The format and the environment rule are the same as for that action. With a token, a target chat ID is required, and the action examines it before the build. The notification needs a Linux runner with Docker. Without a token from the input or from Vault, the action skips the notification.
 
 | Input | Default | Description |
 | --- | --- | --- |
 | `registry` | required | Registry host, for example `registry.example.com` |
 | `image` | required | Image name without the registry host, for example `project/app` |
-| `username` | required | Registry username |
-| `password` | required | Registry password or token |
+| `username` | `''` | Registry username, required unless it comes from Vault |
+| `password` | `''` | Registry password or token, required unless it comes from Vault |
+| `vault-url` | `''` | Vault server address |
+| `vault-role` | `''` | Vault role of the organization |
+| `vault-secrets` | `''` | The keys to read, one entry per line, in the [format of `common/vault-inject-secrets`](#commonvault-inject-secrets) |
 | `node-version` | `lts/*` | Node.js version |
 | `working-directory` | `.` | Folder that contains `package.json` and the lockfile |
 | `build-script` | `build` | Name of the build script in `package.json` |
 | `context` | `''` | Docker build context. Empty means `working-directory` |
 | `file` | `''` | Path of the Dockerfile. Empty means the `Dockerfile` in the context |
 | `driver-opts` | `''` | Options for the buildx driver |
-| `telegram-token` | `''` | Telegram bot token. Empty means no notification |
-| `telegram-to` | `''` | Target Telegram chat ID |
+| `telegram-token` | `''` | Telegram bot token. Without a token from this input or from Vault, the action sends no notification |
+| `telegram-to` | `''` | Target Telegram chat ID. Required with a Telegram token, unless it comes from Vault |
 | `telegram-topic-id` | `''` | Topic ID in a forum group. Empty means a normal chat |
 | `telegram-service` | `''` | Service name in the message. Empty means the repository name |
 
@@ -219,6 +332,28 @@ If `telegram-token` has a value, `deploy-fe` sends a deploy notification with [`
 | --- | --- |
 | `tags` | The pushed tags, comma-separated |
 | `cache-hit` | `true` for a dependency cache hit |
+
+#### Optional Vault login
+
+Set all three Vault inputs together and grant the job `contents: read` and `id-token: write`. Follow [Set up Vault](#set-up-vault) for the GitHub login. The login uses the mount `github`. Without these inputs the action skips Vault. In the example, replace `<organization>` with the name of your GitHub organization, and `<organization-role>` with the name of its Vault role.
+
+```yaml
+- uses: jabardigitalservice/aegis/deploy/deploy-fe@v2
+  with:
+    registry: registry.example.com
+    image: project/web
+    vault-url: ${{ vars.VAULT_ADDR }}
+    vault-role: <organization-role>
+    vault-secrets: |
+      secret/data/<organization>/shared/registry DOCKER_USER | AEGIS_REGISTRY_USERNAME
+      secret/data/<organization>/shared/registry DOCKER_PASS | AEGIS_REGISTRY_PASSWORD
+      secret/data/${{ github.repository }}/prod TELEGRAM_TOKEN | AEGIS_TELEGRAM_TOKEN
+      secret/data/${{ github.repository }}/prod TELEGRAM_TO | AEGIS_TELEGRAM_TO
+```
+
+For the credentials, use the exact names in the example. The key `*` does not set these credentials, so write one entry for each. If an input has a value, the action uses the input and not the entry. To skip the notification, leave `telegram-token` empty and write no entry with the name `AEGIS_TELEGRAM_TOKEN`. The build can read the values of all entries under their names.
+
+Vault exports values to all later job steps, including dependency installation and build scripts. Only run trusted code. Never include credentials in public frontend variables or build artifacts.
 
 Example Dockerfile that serves the `dist/` build output with nginx:
 

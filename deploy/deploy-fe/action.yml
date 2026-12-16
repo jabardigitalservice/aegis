@@ -9,11 +9,25 @@ inputs:
     description: Image name without the registry host, for example project/app.
     required: true
   username:
-    description: Registry username.
-    required: true
+    description: Registry username. Required unless it comes from Vault.
+    required: false
+    default: ''
   password:
-    description: Registry password or token.
-    required: true
+    description: Registry password or token. Required unless it comes from Vault.
+    required: false
+    default: ''
+  vault-url:
+    description: Vault server address for GitHub OIDC login.
+    required: false
+    default: ''
+  vault-role:
+    description: Vault role of the organization.
+    required: false
+    default: ''
+  vault-secrets:
+    description: The keys to read, in the same format as the input secrets of common/vault-inject-secrets, one entry per line.
+    required: false
+    default: ''
   node-version:
     description: Node.js version, for example 22, 22.11.0, or lts/*.
     required: false
@@ -39,11 +53,11 @@ inputs:
     required: false
     default: ''
   telegram-token:
-    description: Telegram bot token. Leave empty to skip the deploy notification.
+    description: Telegram bot token. Without a token from this input or from Vault, the action skips the deploy notification.
     required: false
     default: ''
   telegram-to:
-    description: Target Telegram chat ID.
+    description: Target Telegram chat ID. Required with a Telegram token, unless it comes from Vault.
     required: false
     default: ''
   telegram-topic-id:
@@ -66,12 +80,24 @@ outputs:
 runs:
   using: composite
   steps:
-    # Examined before the build. Without this step, a wrong configuration fails only after the image push.
-    - if: inputs.telegram-token != '' && inputs.telegram-to == ''
+    - if: inputs.vault-url != '' && inputs.vault-role != '' && inputs.vault-secrets != ''
+      uses: jabardigitalservice/aegis/common/vault-inject-secrets@v2.0.0  # x-release-please-version
+      with:
+        url: ${{ inputs.vault-url }}
+        role: ${{ inputs.vault-role }}
+        secrets: ${{ inputs.vault-secrets }}
+
+    - id: credentials
       shell: bash
-      run: |
-        echo "::error::telegram-to is required when telegram-token is set."
-        exit 1
+      env:
+        VAULT_URL: ${{ inputs.vault-url }}
+        VAULT_ROLE: ${{ inputs.vault-role }}
+        VAULT_SECRETS: ${{ inputs.vault-secrets }}
+        USER_INPUT: ${{ inputs.username }}
+        PASSWORD_INPUT: ${{ inputs.password }}
+        TOKEN_INPUT: ${{ inputs.telegram-token }}
+        TO_INPUT: ${{ inputs.telegram-to }}
+      run: bash "$GITHUB_ACTION_PATH/check.sh"
 
     # In a composite action, a local path (./fe/...) points to the caller repository, so Aegis actions are called by tag.
     # The release PR (release-please) increases the version, so it is the same as the deploy-fe version.
@@ -99,17 +125,17 @@ runs:
       with:
         registry: ${{ inputs.registry }}
         image: ${{ inputs.image }}
-        username: ${{ inputs.username }}
-        password: ${{ inputs.password }}
+        username: ${{ steps.credentials.outputs.username }}
+        password: ${{ steps.credentials.outputs.password }}
         context: ${{ inputs.context || inputs.working-directory }}
         file: ${{ inputs.file }}
         driver-opts: ${{ inputs.driver-opts }}
 
     # The default if is success(), so the notification goes out only after a successful image push.
-    - if: inputs.telegram-token != ''
+    - if: steps.credentials.outputs.token != ''
       uses: jabardigitalservice/aegis/common/telegram-notify@v2.0.0  # x-release-please-version
       with:
-        token: ${{ inputs.telegram-token }}
-        to: ${{ inputs.telegram-to }}
+        token: ${{ steps.credentials.outputs.token }}
+        to: ${{ steps.credentials.outputs.to }}
         topic-id: ${{ inputs.telegram-topic-id }}
         service: ${{ inputs.telegram-service || github.event.repository.name }}
