@@ -28,7 +28,7 @@ credential token "${TOKEN_INPUT:-}" AEGIS_TELEGRAM_TOKEN
 credential to "${TO_INPUT:-}" AEGIS_TELEGRAM_TO
 [[ -n $username ]] || die "username is required. Set the input username, or add an entry with the name AEGIS_REGISTRY_USERNAME to vault-secrets."
 [[ -n $password ]] || die "password is required. Set the input password, or add an entry with the name AEGIS_REGISTRY_PASSWORD to vault-secrets."
-[[ -z $token || -n $to ]] || die "telegram-to is required when telegram-token is set."
+[[ -z $token || -n $to ]] || die "telegram-to is required with a Telegram token. Set the input telegram-to, or add an entry with the name AEGIS_TELEGRAM_TO to vault-secrets."
 
 # Keep multiline credentials intact without allowing extra output records.
 for name in username password token to; do
