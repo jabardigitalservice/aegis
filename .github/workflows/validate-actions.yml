@@ -180,6 +180,13 @@ jobs:
           url: http://localhost:8200
           role: aegis-ci
           secrets: secret/data/aegis/missing password | NOT_SET
+      - id: denied-path
+        uses: ./common/vault-inject-secrets
+        continue-on-error: true
+        with:
+          url: http://localhost:8200
+          role: aegis-ci
+          secrets: secret/data/other/fixture password | NOT_SET
       - id: missing-key
         uses: ./common/vault-inject-secrets
         continue-on-error: true
@@ -187,11 +194,11 @@ jobs:
           url: http://localhost:8200
           role: aegis-ci
           secrets: secret/data/aegis/fixture missing | NOT_SET
-      - name: An unknown role, a missing path, and a missing key stop the action
+      - name: An unknown role, a missing path, a denied path, and a missing key stop the action
         env:
-          OUTCOMES: ${{ steps.unknown-role.outcome }} ${{ steps.missing-path.outcome }} ${{ steps.missing-key.outcome }}
+          OUTCOMES: ${{ steps.unknown-role.outcome }} ${{ steps.missing-path.outcome }} ${{ steps.denied-path.outcome }} ${{ steps.missing-key.outcome }}
         run: |
-          test "$OUTCOMES" = "failure failure failure"
+          test "$OUTCOMES" = "failure failure failure failure"
           test -z "${NOT_SET:-}"
 
   test-deploy-deploy-fe:

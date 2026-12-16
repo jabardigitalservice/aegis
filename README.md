@@ -201,7 +201,7 @@ The login uses GitHub OIDC: GitHub signs a short-lived ID token for the job, and
 | --- | --- | --- |
 | `url` | required | Address of the Vault server, for example `https://vault.example.com`. Its certificate must come from a public certificate authority |
 | `role` | required | Vault role that the workflow logs in with |
-| `secrets` | required | The secrets to read, one entry per line: `<path> <key> \| <ENV_NAME> ;` |
+| `secrets` | required | The keys to read, one entry per line: `<path> <key> \| <ENV_NAME> ;` |
 
 The path in `secrets` is the API path, with `/data/` after the mount. For the secret `web/staging` in the mount `secret`, write `secret/data/web/staging`. The key `*` exports all keys of the path.
 
@@ -236,9 +236,11 @@ Behavior:
 
 - Each later step in the job can read the variables, also the install scripts of npm packages. Call the action immediately before the steps that need the values.
 - A frontend build writes its variables (for example `VITE_API_URL`) into public files. Do not give a secret value to a frontend build.
-- With the key `*`, each person who can write to the path can set any variable in the job, for example `NODE_OPTIONS`. Name the keys one by one if other people can write to the path.
+- With the key `*`, each person who can write to the path can also set other variables in the job, for example `LD_PRELOAD`. Name the keys one by one if other people can write to the path.
+- If a path has no `/data/`, the action stops before the login and names the path.
 - If Vault rejects the login, or if a path or a key does not exist, the action stops with an error and exports nothing.
-- If the error is `Response code 403 (Forbidden)`, the policy of the role does not include the path. Make sure that the path contains `/data/` and has no typing error.
+- If the error is only `Response code 403 (Forbidden)`, the policy of the Vault role does not allow a path in `secrets`. Make sure that the path has no typing error, or ask a Vault administrator to add the path to the policy.
+- If the error is `failed to retrieve vault token`, Vault rejected the login. With code 403, the GitHub login is not set up in Vault. With code 400, the role does not exist or its claims do not match the job.
 
 #### Set up Vault
 

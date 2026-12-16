@@ -8,9 +8,16 @@ url=https://vault.example.com
 secrets='secret/data/web/staging harbor_password | HARBOR_PASSWORD'
 token_url=https://token.example.com
 
-# run <url> <role> <secrets> <ID token URL>: runs the script and prints stdout+stderr.
+# run <url> <role> <secrets> <ID token URL; empty = not set, as on a runner without the permission>: prints stdout+stderr.
 run() {
-  VAULT_URL=$1 ROLE=$2 SECRETS=$3 ACTIONS_ID_TOKEN_REQUEST_URL=$4 bash "$script" 2>&1
+  env -u ACTIONS_ID_TOKEN_REQUEST_URL VAULT_URL="$1" ROLE="$2" SECRETS="$3" \
+    ${4:+"ACTIONS_ID_TOKEN_REQUEST_URL=$4"} bash "$script" 2>&1
+}
+
+# expect_ok <case name> <run arguments...>
+expect_ok() {
+  local name=$1 got; shift
+  if got=$(run "$@"); then echo "ok    $name"; else echo "FAIL  $name: non-zero exit: $got"; fail=1; fi
 }
 
 # expect_fail <case name> <text the message must contain> <run arguments...>
@@ -22,24 +29,16 @@ expect_fail() {
   if [[ "$got" == "::error::"*"$needle"* ]]; then echo "ok    $name"; else echo "FAIL  $name: the message does not contain '$needle': $got"; fail=1; fi
 }
 
-if got=$(run "$url" web-staging "$secrets" "$token_url"); then
-  echo "ok    complete inputs"
-else
-  echo "FAIL  complete inputs: non-zero exit: $got"; fail=1
-fi
+expect_ok "complete inputs" "$url" web-staging "$secrets" "$token_url"
+expect_ok "CRLF line ends" "$url" web-staging $'secret/data/web/a k | A ;\r\nsecret/data/web/b k | B ;\r\n' "$token_url"
 
 expect_fail "empty url" "url is required" "" web-staging "$secrets" "$token_url"
 expect_fail "empty role" "role is required" "$url" "" "$secrets" "$token_url"
 expect_fail "empty secrets" "secrets is required" "$url" web-staging "" "$token_url"
 expect_fail "secrets with only blanks and semicolons" "secrets is required" "$url" web-staging $' ;\n\t;\n' "$token_url"
+expect_fail "path without /data/" "'secret/web/staging'" "$url" web-staging 'secret/web/staging harbor_password | HARBOR_PASSWORD' "$token_url"
+expect_fail "only the second path has no /data/" "'secret/web/tokens'" "$url" web-staging $'secret/data/web/staging a | A ;\n\tsecret/web/tokens b | B ;\n' "$token_url"
+expect_fail "data only as part of a name" "'secret/data-web/staging'" "$url" web-staging 'secret/data-web/staging a | A' "$token_url"
 expect_fail "no permission for an ID token" "id-token: write" "$url" web-staging "$secrets" ""
-
-if got=$(env -u ACTIONS_ID_TOKEN_REQUEST_URL VAULT_URL="$url" ROLE=web-staging SECRETS="$secrets" bash "$script" 2>&1); then
-  echo "FAIL  unset ID token URL: expected a failure, got '$got'"; fail=1
-elif [[ "$got" == *"id-token: write"* ]]; then
-  echo "ok    unset ID token URL"
-else
-  echo "FAIL  unset ID token URL: $got"; fail=1
-fi
 
 exit $fail
