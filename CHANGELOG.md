@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.1.0](https://github.com/jabardigitalservice/aegis/compare/v2.0.0...v2.1.0) (2026-12-16)
+
+
+### Features
+
+* accept one entry per line in common/vault-inject-secrets ([a901024](https://github.com/jabardigitalservice/aegis/commit/a90102428f0823cdb9a504e146ec706bf8349bf78fa08944690769422c60da53))
+* accept one entry per line in vault-secrets of deploy/deploy-fe ([446a4bb](https://github.com/jabardigitalservice/aegis/commit/446a4bb6434cdf56804fc39be671d6403de3223b2d336524bf9439e2778cb303))
+* add common/vault-inject-secrets to read secrets from HashiCorp Vault ([2c9d9d4](https://github.com/jabardigitalservice/aegis/commit/2c9d9d42934d88662e10a4507d6bd3dbbb7f58fbec710ae84adf6ba88fa2d748))
+* name the likely cause of a failed read in common/vault-inject-secrets ([5f81395](https://github.com/jabardigitalservice/aegis/commit/5f813957027be75b9bb74583f9b0e46d8935231082ac52c23a6c29f4cc2911e6))
+* support optional Vault OIDC login in Deploy FE ([53b111e](https://github.com/jabardigitalservice/aegis/commit/53b111ec015f54a5ba073ebb39b30d0b2a672fda0331b5c0cf18ff588260b15f))
+
+
+### Bug Fixes
+
+* install the Claude Code plugin from the v2 tag ([414b803](https://github.com/jabardigitalservice/aegis/commit/414b803d6f14f2e60c4a4085d5a71aa00990a23aa531c442bc709a9895ed6ede))
+* name both credential sources in the errors and docs of deploy/deploy-fe ([8500426](https://github.com/jabardigitalservice/aegis/commit/85004266fee4cbfd4724f56550f65bf6d666b7cff7b421fb34a8188d36824db9))
+* name both ways to set the Telegram chat ID in deploy/deploy-fe ([e7d4b53](https://github.com/jabardigitalservice/aegis/commit/e7d4b53c3bb5948f3984c1937866236eaeeeec6d38695658741ad0d839afb32a))
+* preserve multiline deploy credentials and isolate precedence checks ([159ed79](https://github.com/jabardigitalservice/aegis/commit/159ed7951b16830554dbc2082ecb91aff6726ead2168c42ecd8bebe343f91002))
+
 ## [2.0.0](https://github.com/jabardigitalservice/aegis/compare/v1.4.0...v2.0.0) (2026-12-10)
 
 
