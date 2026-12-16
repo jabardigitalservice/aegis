@@ -15,16 +15,25 @@ credential() {
     value=${!alias:-}
     [[ -n $value ]] || die "Vault returned no value for $alias."
   fi
-  [[ $value != *$'\n'* && $value != *$'\r'* ]] || die "$name must be a single line."
-  printf '%s=%s\n' "$name" "$value" >> "$GITHUB_OUTPUT"
-  resolved=$value
+  printf -v "$name" '%s' "$value"
 }
 
 credential username "$USER_INPUT" AEGIS_REGISTRY_USERNAME
-[[ -n $resolved ]] || die "username is required."
 credential password "$PASSWORD_INPUT" AEGIS_REGISTRY_PASSWORD
-[[ -n $resolved ]] || die "password is required."
 credential token "${TOKEN_INPUT:-}" AEGIS_TELEGRAM_TOKEN
-token=$resolved
 credential to "${TO_INPUT:-}" AEGIS_TELEGRAM_TO
-[[ -z $token || -n $resolved ]] || die "telegram-to is required when telegram-token is set."
+[[ -n $username ]] || die "username is required."
+[[ -n $password ]] || die "password is required."
+[[ -z $token || -n $to ]] || die "telegram-to is required when telegram-token is set."
+
+# Keep multiline credentials intact without allowing extra output records.
+for name in username password token to; do
+  value=${!name}
+  if [[ $value == *$'\n'* || $value == *$'\r'* ]]; then
+    delimiter=AEGIS_END
+    while [[ $value == *"$delimiter"* ]]; do delimiter+=_; done
+    printf '%s<<%s\n%s\n%s\n' "$name" "$delimiter" "$value" "$delimiter"
+  else
+    printf '%s=%s\n' "$name" "$value"
+  fi
+done >> "$GITHUB_OUTPUT"

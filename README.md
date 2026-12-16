@@ -289,7 +289,7 @@ This action joins `fe/setup-node-cache` and `common/docker-build-push` in one st
 
 Give the env that the build needs (for example `VITE_API_URL`) with `env:` on this step. The actions inside are called at the same version as `deploy-fe`.
 
-If `telegram-token` has a value, `deploy-fe` sends a deploy notification with [`common/telegram-notify`](#commontelegram-notify) after a successful image push. The format and the environment rule are the same as for that action. If `telegram-token` has a value, `telegram-to` is required, and the action examines it before the build. The notification needs a Linux runner with Docker. Without `telegram-token`, the action skips the notification.
+If the input or Vault supplies a Telegram token, `deploy-fe` sends a deploy notification with [`common/telegram-notify`](#commontelegram-notify) after a successful image push. The format and the environment rule are the same as for that action. With a token, a target chat ID is required, and the action examines it before the build. The notification needs a Linux runner with Docker. Without `telegram-token`, the action skips the notification.
 
 | Input | Default | Description |
 | --- | --- | --- |
@@ -334,7 +334,7 @@ Set all three Vault inputs together and grant the job `contents: read` and `id-t
       secret/data/web/staging chat | AEGIS_TELEGRAM_TO ;
 ```
 
-Each nonempty direct input takes precedence over its mapped value. Use the exact aliases above for single-line credentials. Omit both Telegram mappings to skip notifications when no token input is set. Other mappings are available to the build under their chosen names.
+Each nonempty direct input takes precedence over its mapped value. Use the exact aliases above for credentials. Omit both Telegram mappings to skip notifications when no token input is set. Other mappings are available to the build under their chosen names.
 
 Vault exports values to all later job steps, including dependency installation and build scripts. Only run trusted code. Never include credentials in public frontend variables or build artifacts.
 

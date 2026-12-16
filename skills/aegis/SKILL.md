@@ -76,7 +76,7 @@ If a Node frontend project (npm or pnpm) is built, packed into an image, and pus
 - For built-in Vault login, grant the job `id-token: write` and `contents: read`. Set `vault-url`, `vault-role`, and `vault-secrets` together. Use the common Vault mapping format with aliases `AEGIS_REGISTRY_USERNAME`, `AEGIS_REGISTRY_PASSWORD`, and optionally `AEGIS_TELEGRAM_TOKEN` and `AEGIS_TELEGRAM_TO`. Nonempty direct inputs win. Install and build scripts can read all mapped values. Keep secrets out of frontend assets.
 - Give the build env (for example `VITE_API_URL`) with `env:` on this step.
 - The Dockerfile of the project copies the build output (for example `dist/`) into the image. The tags are the same as for `common/docker-build-push`.
-- Deploy notification to Telegram: set `telegram-token`, `telegram-to`, and for a forum group `telegram-topic-id`, from `secrets.*`. `telegram-service` defaults to the repository name. The notification goes out after a successful push and needs a Linux runner with Docker. Without `telegram-token`, the action skips it. This notification replaces a `common/telegram-notify` step after `deploy-fe`.
+- Deploy notification to Telegram: set `telegram-token`, `telegram-to`, and for a forum group `telegram-topic-id`, from `secrets.*`. `telegram-service` defaults to the repository name. The notification goes out after a successful push and needs a Linux runner with Docker. Without a token from either the input or Vault, the action skips it. This notification replaces a `common/telegram-notify` step after `deploy-fe`.
 
 ### `deploy/update-image-tag`
 

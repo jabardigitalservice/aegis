@@ -165,7 +165,7 @@ jobs:
       # Exercise the checkout before the first release containing the Vault action.
       - name: Use the local Vault action in Deploy FE
         if: github.event_name == 'pull_request'
-        run: sed -i -E 's|jabardigitalservice/aegis/common/vault-inject-secrets@[^ ]+|./common/vault-inject-secrets|' deploy/deploy-fe/action.yml
+        run: &local-vault sed -i -E 's|jabardigitalservice/aegis/common/vault-inject-secrets@[^ ]+|./common/vault-inject-secrets|' deploy/deploy-fe/action.yml
       - uses: ./deploy/deploy-fe
         if: github.event_name == 'pull_request'
         with:
@@ -240,7 +240,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Resolve the unreleased Vault action locally
-        run: sed -i -E 's|jabardigitalservice/aegis/common/vault-inject-secrets@[^ ]+|./common/vault-inject-secrets|' deploy/deploy-fe/action.yml
+        run: *local-vault
       - id: deploy
         uses: ./deploy/deploy-fe
         env:
