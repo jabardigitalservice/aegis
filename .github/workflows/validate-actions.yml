@@ -21,6 +21,8 @@ jobs:
           args: -color
       - name: shellcheck
         run: git ls-files -z '*.sh' | xargs -0 shellcheck
+      - name: Check Deploy FE credentials
+        run: bash tests/deploy/deploy-fe/check.test.sh
       - name: Test the major tag at release
         run: bash tests/release/major-tag.test.sh
       - name: Test the internal domain check
@@ -112,6 +114,10 @@ jobs:
       contents: read
       id-token: write
     services:
+      registry:
+        image: registry:3
+        ports:
+          - 5000:5000
       # Without a command, the image starts a dev server with KV v2 at secret/.
       vault:
         image: hashicorp/vault:2.2.2
@@ -155,6 +161,27 @@ jobs:
           }
           EOF
           vault kv put -mount=secret aegis/fixture password='fixture & value' key=$'fixture line 1\nfixture line 2'
+          vault kv put -mount=secret aegis/deploy user=ci pass=ci message=public-fixture
+      # Exercise the checkout before the first release containing the Vault action.
+      - name: Use the local Vault action in Deploy FE
+        if: github.event_name == 'pull_request'
+        run: sed -i -E 's|jabardigitalservice/aegis/common/vault-inject-secrets@[^ ]+|./common/vault-inject-secrets|' deploy/deploy-fe/action.yml
+      - uses: ./deploy/deploy-fe
+        if: github.event_name == 'pull_request'
+        with:
+          registry: localhost:5000
+          image: aegis/vault-fe
+          working-directory: tests/fixtures/fe-app
+          driver-opts: network=host
+          vault-url: http://localhost:8200
+          vault-role: aegis-ci
+          vault-secrets: |
+            secret/data/aegis/deploy user | AEGIS_REGISTRY_USERNAME ;
+            secret/data/aegis/deploy pass | AEGIS_REGISTRY_PASSWORD ;
+            secret/data/aegis/deploy message | APP_MESSAGE ;
+      - name: The build received the public fixture value
+        if: github.event_name == 'pull_request'
+        run: grep -q public-fixture tests/fixtures/fe-app/dist/index.html
       - uses: ./common/vault-inject-secrets
         with:
           url: http://localhost:8200
@@ -212,6 +239,8 @@ jobs:
           - 5000:5000
     steps:
       - uses: actions/checkout@v7
+      - name: Resolve the unreleased Vault action locally
+        run: sed -i -E 's|jabardigitalservice/aegis/common/vault-inject-secrets@[^ ]+|./common/vault-inject-secrets|' deploy/deploy-fe/action.yml
       - id: deploy
         uses: ./deploy/deploy-fe
         env:

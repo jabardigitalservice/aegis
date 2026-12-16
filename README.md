@@ -295,8 +295,11 @@ If `telegram-token` has a value, `deploy-fe` sends a deploy notification with [`
 | --- | --- | --- |
 | `registry` | required | Registry host, for example `registry.example.com` |
 | `image` | required | Image name without the registry host, for example `project/app` |
-| `username` | required | Registry username |
-| `password` | required | Registry password or token |
+| `username` | `''` | Registry username, required unless mapped from Vault |
+| `password` | `''` | Registry password or token, required unless mapped from Vault |
+| `vault-url` | `''` | Vault server address |
+| `vault-role` | `''` | JWT role for this repository and environment |
+| `vault-secrets` | `''` | KV v2 mappings, one per line |
 | `node-version` | `lts/*` | Node.js version |
 | `working-directory` | `.` | Folder that contains `package.json` and the lockfile |
 | `build-script` | `build` | Name of the build script in `package.json` |
@@ -312,6 +315,28 @@ If `telegram-token` has a value, `deploy-fe` sends a deploy notification with [`
 | --- | --- |
 | `tags` | The pushed tags, comma-separated |
 | `cache-hit` | `true` for a dependency cache hit |
+
+#### Optional Vault login
+
+Set all three Vault inputs together and grant the job `contents: read` and `id-token: write`. Follow the [Vault setup](#commonvault-inject-secrets) for GitHub OIDC. Without these inputs the action skips Vault.
+
+```yaml
+- uses: jabardigitalservice/aegis/deploy/deploy-fe@v2
+  with:
+    registry: registry.example.com
+    image: project/web
+    vault-url: ${{ vars.VAULT_ADDR }}
+    vault-role: web-staging
+    vault-secrets: |
+      secret/data/web/staging username | AEGIS_REGISTRY_USERNAME ;
+      secret/data/web/staging password | AEGIS_REGISTRY_PASSWORD ;
+      secret/data/web/staging bot | AEGIS_TELEGRAM_TOKEN ;
+      secret/data/web/staging chat | AEGIS_TELEGRAM_TO ;
+```
+
+Each nonempty direct input takes precedence over its mapped value. Use the exact aliases above for single-line credentials. Omit both Telegram mappings to skip notifications when no token input is set. Other mappings are available to the build under their chosen names.
+
+Vault exports values to all later job steps, including dependency installation and build scripts. Only run trusted code. Never include credentials in public frontend variables or build artifacts.
 
 Example Dockerfile that serves the `dist/` build output with nginx:
 
