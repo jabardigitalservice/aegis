@@ -324,7 +324,7 @@ If the input or Vault supplies a Telegram token, `deploy-fe` sends a deploy noti
 | `file` | `''` | Path of the Dockerfile. Empty means the `Dockerfile` in the context |
 | `driver-opts` | `''` | Options for the buildx driver |
 | `telegram-token` | `''` | Telegram bot token. Without a token from this input or from Vault, the action sends no notification |
-| `telegram-to` | `''` | Target Telegram chat ID |
+| `telegram-to` | `''` | Target Telegram chat ID. Required with a Telegram token, unless it comes from Vault |
 | `telegram-topic-id` | `''` | Topic ID in a forum group. Empty means a normal chat |
 | `telegram-service` | `''` | Service name in the message. Empty means the repository name |
 
@@ -335,7 +335,7 @@ If the input or Vault supplies a Telegram token, `deploy-fe` sends a deploy noti
 
 #### Optional Vault login
 
-Set all three Vault inputs together and grant the job `contents: read` and `id-token: write`. Follow [Set up Vault](#set-up-vault) for the GitHub login. The login uses the mount `github`. Without these inputs the action skips Vault.
+Set all three Vault inputs together and grant the job `contents: read` and `id-token: write`. Follow [Set up Vault](#set-up-vault) for the GitHub login. The login uses the mount `github`. Without these inputs the action skips Vault. In the example, replace `<organization>` with the name of your GitHub organization, and `<organization-role>` with the name of its Vault role.
 
 ```yaml
 - uses: jabardigitalservice/aegis/deploy/deploy-fe@v2
@@ -351,7 +351,7 @@ Set all three Vault inputs together and grant the job `contents: read` and `id-t
       secret/data/${{ github.repository }}/prod TELEGRAM_TO | AEGIS_TELEGRAM_TO
 ```
 
-For the credentials, use the exact names in the example. The key `*` does not set these credentials, so write one entry for each. If an input has a value, the action uses the input and not the entry. To skip the notification, leave `telegram-token` empty and write no entry with the name `AEGIS_TELEGRAM_TOKEN`. The build can read the values of the other entries under their names.
+For the credentials, use the exact names in the example. The key `*` does not set these credentials, so write one entry for each. If an input has a value, the action uses the input and not the entry. To skip the notification, leave `telegram-token` empty and write no entry with the name `AEGIS_TELEGRAM_TOKEN`. The build can read the values of all entries under their names.
 
 Vault exports values to all later job steps, including dependency installation and build scripts. Only run trusted code. Never include credentials in public frontend variables or build artifacts.
 

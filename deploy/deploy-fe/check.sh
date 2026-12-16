@@ -12,7 +12,7 @@ if [[ -n ${VAULT_URL:-}${VAULT_ROLE:-}${VAULT_SECRETS:-} ]]; then
   [[ -n ${VAULT_SECRETS:-} ]] || die "vault-secrets is required. $together"
 fi
 
-# Only consume environment variables explicitly mapped by this caller.
+# Use an environment variable only if an entry in vault-secrets has its name.
 credential() {
   local name=$1 value=$2 alias=$3
   if [[ -z $value && ${VAULT_SECRETS:-} =~ \|[[:space:]]*${alias}[[:space:]]*(\;|$'\n'|$) ]]; then

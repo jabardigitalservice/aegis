@@ -57,7 +57,7 @@ inputs:
     required: false
     default: ''
   telegram-to:
-    description: Target Telegram chat ID.
+    description: Target Telegram chat ID. Required with a Telegram token, unless it comes from Vault.
     required: false
     default: ''
   telegram-topic-id:
