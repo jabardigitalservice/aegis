@@ -62,8 +62,8 @@ If a workflow reads secrets from HashiCorp Vault (KV v2), use this action. Put i
 
 - Only the user knows the Vault address, the role, the paths, and the keys. If the request does not give them, ask for them before you write the workflow. Do not write a placeholder or a guessed value.
 - Required inputs: `url` (from a variable, for example `${{ vars.VAULT_ADDR }}`), `role`, `secrets` (one entry per line, without `;`: `secret/data/${{ github.repository }}/prod DB_URL | DATABASE_URL`). Optional: `path`, the mount of the GitHub login (default `github`).
-- The path has `/data/` after the mount. If the user gives `secret/jabardigitalservice/web/prod`, write `secret/data/jabardigitalservice/web/prod`.
-- One Vault role serves all repositories of the organization. A repository can read only its own path `secret/data/${{ github.repository }}/*` and the shared path `secret/data/jabardigitalservice/shared/*`, for example for registry credentials.
+- The path has `/data/` after the mount. If the user gives `secret/<organization>/web/prod`, write `secret/data/<organization>/web/prod`.
+- One Vault role serves all repositories of the organization. A repository can read only its own path `secret/data/${{ github.repository }}/*` and the shared path `secret/data/<organization>/shared/*`, for example for registry credentials.
 - The job needs `permissions` with `contents: read` and `id-token: write`.
 - The login uses GitHub OIDC only. There is no input for a Vault token, so do not add a `VAULT_TOKEN` secret.
 - The action has no outputs. Later steps read the values as environment variables. For the input of another action, write `${{ env.DOCKER_PASS }}`.

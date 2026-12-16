@@ -204,13 +204,13 @@ The login uses GitHub OIDC: GitHub signs a short-lived ID token for the job, and
 | `path` | `github` | Mount of the GitHub login in Vault |
 | `secrets` | required | The keys to read, one entry per line: `<path> <key> \| <ENV_NAME>` |
 
-The path in `secrets` is the API path, with `/data/` after the mount. For the Vault secret `jabardigitalservice/web/prod` in the mount `secret`, write `secret/data/jabardigitalservice/web/prod`. The key `*` exports all keys of the path.
+The path in `secrets` is the API path, with `/data/` after the mount. For the Vault secret `<organization>/web/prod` in the mount `secret`, write `secret/data/<organization>/web/prod`. The key `*` exports all keys of the path.
 
 An entry cannot span two lines. A `;` at the end of an entry is optional. To write two entries on one line, put a `;` between them.
 
 Each repository can read two groups of paths: its own path `secret/data/<organization>/<repository>/*`, and the shared path `secret/data/<organization>/shared/*`.
 
-Example: the database URL comes from the path of the repository. The registry credentials come from the shared path.
+Example: the database URL comes from the path of the repository. The registry credentials come from the shared path. Replace `<organization>` with the name of your GitHub organization, and `<organization-role>` with the name of its Vault role.
 
 ```yaml
 jobs:
@@ -224,11 +224,11 @@ jobs:
       - uses: jabardigitalservice/aegis/common/vault-inject-secrets@v2
         with:
           url: ${{ vars.VAULT_ADDR }}
-          role: jabardigitalservice-org
+          role: <organization-role>
           secrets: |
             secret/data/${{ github.repository }}/prod DB_URL | DATABASE_URL
-            secret/data/jabardigitalservice/shared/registry DOCKER_USER | DOCKER_USER
-            secret/data/jabardigitalservice/shared/registry DOCKER_PASS | DOCKER_PASS
+            secret/data/<organization>/shared/registry DOCKER_USER | DOCKER_USER
+            secret/data/<organization>/shared/registry DOCKER_PASS | DOCKER_PASS
       - uses: jabardigitalservice/aegis/common/docker-build-push@v2
         with:
           registry: registry.example.com
@@ -250,7 +250,7 @@ Behavior:
 
 #### Set up Vault
 
-A Vault administrator does these steps. The Vault server must have HTTPS access to `token.actions.githubusercontent.com`, because it gets the public keys of GitHub there.
+A Vault administrator does these steps. The Vault server must have HTTPS access to `token.actions.githubusercontent.com`, because it gets the public keys of GitHub there. In the commands, replace `<organization>` and `<organization-role>` with the same names as in the workflow.
 
 1. Turn on the GitHub login. Do this one time for each Vault server:
 
@@ -261,15 +261,15 @@ A Vault administrator does these steps. The Vault server must have HTTPS access 
      bound_issuer=https://token.actions.githubusercontent.com
    ```
 
-2. Make one policy for all repositories of the organization. Vault puts the name of the repository that logs in (for example `jabardigitalservice/web`) into the first path. The accessor is the ID that Vault gave to the mount `github`:
+2. Make one policy for all repositories of the organization. Vault puts the name of the repository that logs in (for example `<organization>/web`) into the first path. The accessor is the ID that Vault gave to the mount `github`:
 
    ```bash
    accessor=$(vault read -field=accessor sys/auth/github)
-   vault policy write jabardigitalservice-org - <<EOF
+   vault policy write <organization-role> - <<EOF
    path "secret/data/{{identity.entity.aliases.$accessor.metadata.repository}}/*" {
      capabilities = ["read"]
    }
-   path "secret/data/jabardigitalservice/shared/*" {
+   path "secret/data/<organization>/shared/*" {
      capabilities = ["read"]
    }
    EOF
@@ -278,14 +278,14 @@ A Vault administrator does these steps. The Vault server must have HTTPS access 
 3. Make one role for all repositories of the organization. `claim_mappings` gives the repository name to the policy:
 
    ```bash
-   vault write auth/github/role/jabardigitalservice-org - <<'EOF'
+   vault write auth/github/role/<organization-role> - <<'EOF'
    {
      "role_type": "jwt",
      "user_claim": "repository",
-     "bound_audiences": ["https://github.com/jabardigitalservice"],
-     "bound_claims": { "repository_owner": "jabardigitalservice" },
+     "bound_audiences": ["https://github.com/<organization>"],
+     "bound_claims": { "repository_owner": "<organization>" },
      "claim_mappings": { "repository": "repository" },
-     "token_policies": ["jabardigitalservice-org"],
+     "token_policies": ["<organization-role>"],
      "token_ttl": "5m",
      "token_max_ttl": "5m"
    }
@@ -343,10 +343,10 @@ Set all three Vault inputs together and grant the job `contents: read` and `id-t
     registry: registry.example.com
     image: project/web
     vault-url: ${{ vars.VAULT_ADDR }}
-    vault-role: jabardigitalservice-org
+    vault-role: <organization-role>
     vault-secrets: |
-      secret/data/jabardigitalservice/shared/registry DOCKER_USER | AEGIS_REGISTRY_USERNAME
-      secret/data/jabardigitalservice/shared/registry DOCKER_PASS | AEGIS_REGISTRY_PASSWORD
+      secret/data/<organization>/shared/registry DOCKER_USER | AEGIS_REGISTRY_USERNAME
+      secret/data/<organization>/shared/registry DOCKER_PASS | AEGIS_REGISTRY_PASSWORD
       secret/data/${{ github.repository }}/prod TELEGRAM_TOKEN | AEGIS_TELEGRAM_TOKEN
       secret/data/${{ github.repository }}/prod TELEGRAM_TO | AEGIS_TELEGRAM_TO
 ```
