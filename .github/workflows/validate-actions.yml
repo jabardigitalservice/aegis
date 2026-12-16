@@ -21,8 +21,6 @@ jobs:
           args: -color
       - name: shellcheck
         run: git ls-files -z '*.sh' | xargs -0 shellcheck
-      - name: Check Deploy FE credentials
-        run: bash tests/deploy/deploy-fe/check.test.sh
       - name: Test the major tag at release
         run: bash tests/release/major-tag.test.sh
       - name: Test the internal domain check
@@ -169,6 +167,7 @@ jobs:
           vault kv put -mount=secret "$GITHUB_REPOSITORY_OWNER/shared/fixture" password=shared-fixture
           vault kv put -mount=secret "$GITHUB_REPOSITORY_OWNER/other-repository/fixture" password=other-fixture
           vault kv put -mount=secret "$GITHUB_REPOSITORY/deploy" user=ci pass=ci message=public-fixture
+      # The deploy-fe steps with Vault inputs are in this job because they reuse its Vault server.
       # Exercise the checkout before the first release containing the Vault action.
       - name: Use the local Vault action in Deploy FE
         if: github.event_name == 'pull_request'
@@ -248,6 +247,8 @@ jobs:
           - 5000:5000
     steps:
       - uses: actions/checkout@v7
+      - name: Check Deploy FE credentials
+        run: bash tests/deploy/deploy-fe/check.test.sh
       - name: Resolve the unreleased Vault action locally
         run: *local-vault
       - id: deploy

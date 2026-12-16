@@ -9,11 +9,11 @@ inputs:
     description: Image name without the registry host, for example project/app.
     required: true
   username:
-    description: Registry username.
+    description: Registry username. Required unless it comes from Vault.
     required: false
     default: ''
   password:
-    description: Registry password or token.
+    description: Registry password or token. Required unless it comes from Vault.
     required: false
     default: ''
   vault-url:
@@ -53,7 +53,7 @@ inputs:
     required: false
     default: ''
   telegram-token:
-    description: Telegram bot token. Leave empty to skip the deploy notification.
+    description: Telegram bot token. Without a token from this input or from Vault, the action skips the deploy notification.
     required: false
     default: ''
   telegram-to:

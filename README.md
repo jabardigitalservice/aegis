@@ -204,7 +204,7 @@ The login uses GitHub OIDC: GitHub signs a short-lived ID token for the job, and
 | `path` | `github` | Mount of the GitHub login in Vault |
 | `secrets` | required | The keys to read, one entry per line: `<path> <key> \| <ENV_NAME>` |
 
-The path in `secrets` is the API path, with `/data/` after the mount. For the secret `jabardigitalservice/web/prod` in the mount `secret`, write `secret/data/jabardigitalservice/web/prod`. The key `*` exports all keys of the path.
+The path in `secrets` is the API path, with `/data/` after the mount. For the Vault secret `jabardigitalservice/web/prod` in the mount `secret`, write `secret/data/jabardigitalservice/web/prod`. The key `*` exports all keys of the path.
 
 An entry cannot span two lines. A `;` at the end of an entry is optional. To write two entries on one line, put a `;` between them.
 
@@ -306,14 +306,14 @@ This action joins `fe/setup-node-cache` and `common/docker-build-push` in one st
 
 Give the env that the build needs (for example `VITE_API_URL`) with `env:` on this step. The actions inside are called at the same version as `deploy-fe`.
 
-If the input or Vault supplies a Telegram token, `deploy-fe` sends a deploy notification with [`common/telegram-notify`](#commontelegram-notify) after a successful image push. The format and the environment rule are the same as for that action. With a token, a target chat ID is required, and the action examines it before the build. The notification needs a Linux runner with Docker. Without `telegram-token`, the action skips the notification.
+If the input or Vault supplies a Telegram token, `deploy-fe` sends a deploy notification with [`common/telegram-notify`](#commontelegram-notify) after a successful image push. The format and the environment rule are the same as for that action. With a token, a target chat ID is required, and the action examines it before the build. The notification needs a Linux runner with Docker. Without a token from the input or from Vault, the action skips the notification.
 
 | Input | Default | Description |
 | --- | --- | --- |
 | `registry` | required | Registry host, for example `registry.example.com` |
 | `image` | required | Image name without the registry host, for example `project/app` |
-| `username` | `''` | Registry username, required unless mapped from Vault |
-| `password` | `''` | Registry password or token, required unless mapped from Vault |
+| `username` | `''` | Registry username, required unless it comes from Vault |
+| `password` | `''` | Registry password or token, required unless it comes from Vault |
 | `vault-url` | `''` | Vault server address |
 | `vault-role` | `''` | Vault role of the organization |
 | `vault-secrets` | `''` | The keys to read, one entry per line, in the [format of `common/vault-inject-secrets`](#commonvault-inject-secrets) |
@@ -323,7 +323,7 @@ If the input or Vault supplies a Telegram token, `deploy-fe` sends a deploy noti
 | `context` | `''` | Docker build context. Empty means `working-directory` |
 | `file` | `''` | Path of the Dockerfile. Empty means the `Dockerfile` in the context |
 | `driver-opts` | `''` | Options for the buildx driver |
-| `telegram-token` | `''` | Telegram bot token. Empty means no notification |
+| `telegram-token` | `''` | Telegram bot token. Without a token from this input or from Vault, the action sends no notification |
 | `telegram-to` | `''` | Target Telegram chat ID |
 | `telegram-topic-id` | `''` | Topic ID in a forum group. Empty means a normal chat |
 | `telegram-service` | `''` | Service name in the message. Empty means the repository name |
@@ -351,7 +351,7 @@ Set all three Vault inputs together and grant the job `contents: read` and `id-t
       secret/data/${{ github.repository }}/prod TELEGRAM_TO | AEGIS_TELEGRAM_TO
 ```
 
-Each nonempty direct input takes precedence over its mapped value. Use the exact aliases above for credentials. Omit both Telegram mappings to skip notifications when no token input is set. Other mappings are available to the build under their chosen names.
+For the credentials, use the exact names in the example. The key `*` does not set these credentials, so write one entry for each. If an input has a value, the action uses the input and not the entry. To skip the notification, leave `telegram-token` empty and write no entry with the name `AEGIS_TELEGRAM_TOKEN`. The build can read the values of the other entries under their names.
 
 Vault exports values to all later job steps, including dependency installation and build scripts. Only run trusted code. Never include credentials in public frontend variables or build artifacts.
 

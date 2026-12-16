@@ -11,8 +11,12 @@ reject() {
   if message=$(env "${@:2}" bash "$check"); then exit 1; fi
   [[ "$message" == *"$1"* ]]
 }
-reject vault-role VAULT_URL=https://vault.example.com
-reject username USER_INPUT= AEGIS_REGISTRY_USERNAME=ambient
+together='Set vault-url, vault-role, and vault-secrets together'
+reject "vault-role is required. $together" VAULT_URL=https://vault.example.com
+reject "vault-url is required. $together" VAULT_ROLE=test
+reject "vault-secrets is required. $together" VAULT_URL=https://vault.example.com VAULT_ROLE=test
+reject 'Set the input username, or add an entry with the name AEGIS_REGISTRY_USERNAME to vault-secrets' USER_INPUT= AEGIS_REGISTRY_USERNAME=ambient
+reject 'Set the input password, or add an entry with the name AEGIS_REGISTRY_PASSWORD to vault-secrets' PASSWORD_INPUT= AEGIS_REGISTRY_PASSWORD=ambient
 export VAULT_URL=https://vault.example.com VAULT_ROLE=test
 export VAULT_SECRETS='secret/data/app user | AEGIS_REGISTRY_USERNAME ; secret/data/app pass | AEGIS_REGISTRY_PASSWORD ;'
 export AEGIS_REGISTRY_USERNAME=user AEGIS_REGISTRY_PASSWORD='a b&c'
@@ -37,6 +41,8 @@ for VAULT_SECRETS in "$list" "${list//$'\n'/$'\r\n'}" "${list//$'\n'/$' ;\r\n'}"
   USER_INPUT='' PASSWORD_INPUT='' AEGIS_TELEGRAM_TOKEN=bot AEGIS_TELEGRAM_TO=-123 bash "$check"
   diff "$GITHUB_OUTPUT" - <<< $'username=user\npassword=a b&c\ntoken=bot\nto=-123'
 done
+# The key * does not set the credentials.
+reject 'Set the input username' USER_INPUT= VAULT_SECRETS='secret/data/app *'
 # An alias that is only a part of a longer name does not match.
 reject username USER_INPUT= VAULT_SECRETS=$'secret/data/app user | AEGIS_REGISTRY_USERNAME_OLD\nsecret/data/app user | MY_AEGIS_REGISTRY_USERNAME\nsecret/data/app pass | AEGIS_REGISTRY_PASSWORD'
 : > "$GITHUB_OUTPUT"
