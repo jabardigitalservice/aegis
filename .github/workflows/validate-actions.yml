@@ -104,6 +104,96 @@ jobs:
           # Special HTML and template characters: the message must still go out and show them as written.
           service: aegis CI test <a & b> {{x}}
 
+  test-common-vault-inject-secrets:
+    # A pull request from a fork gets no GitHub ID token, so the Vault login cannot work there.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    services:
+      # Without a command, the image starts a dev server with KV v2 at secret/.
+      vault:
+        image: hashicorp/vault:2.2.2
+        env:
+          VAULT_DEV_ROOT_TOKEN_ID: ci-root
+        ports:
+          - 8200:8200
+        options: >-
+          --cap-add=IPC_LOCK
+          --health-cmd "VAULT_ADDR=http://127.0.0.1:8200 vault status"
+          --health-interval 2s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Input and permission check
+        run: bash tests/common/vault-inject-secrets/check.test.sh
+      # The same commands as the Vault setup in the README, without the environment claim, because this job has no environment.
+      - name: Set up the GitHub login, the policy, the role, and a secret in Vault
+        env:
+          CONTAINER: ${{ job.services.vault.id }}
+        run: |
+          vault() { docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=ci-root "$CONTAINER" vault "$@"; }
+          vault auth enable jwt
+          vault write auth/jwt/config \
+            oidc_discovery_url=https://token.actions.githubusercontent.com \
+            bound_issuer=https://token.actions.githubusercontent.com
+          vault policy write aegis-ci - <<'EOF'
+          path "secret/data/aegis/*" {
+            capabilities = ["read"]
+          }
+          EOF
+          vault write auth/jwt/role/aegis-ci - <<EOF
+          {
+            "role_type": "jwt",
+            "user_claim": "repository",
+            "bound_audiences": ["https://github.com/$GITHUB_REPOSITORY_OWNER"],
+            "bound_claims": { "repository": "$GITHUB_REPOSITORY" },
+            "token_policies": ["aegis-ci"],
+            "token_ttl": "5m",
+            "token_max_ttl": "5m"
+          }
+          EOF
+          vault kv put -mount=secret aegis/fixture password='fixture & value' key=$'fixture line 1\nfixture line 2'
+      - uses: ./common/vault-inject-secrets
+        with:
+          url: http://localhost:8200
+          role: aegis-ci
+          secrets: |
+            secret/data/aegis/fixture password | FIXTURE_PASSWORD ;
+            secret/data/aegis/fixture key | FIXTURE_KEY ;
+      - name: The later steps have the values
+        run: |
+          test "$FIXTURE_PASSWORD" = 'fixture & value'
+          test "$FIXTURE_KEY" = $'fixture line 1\nfixture line 2'
+      - id: unknown-role
+        uses: ./common/vault-inject-secrets
+        continue-on-error: true
+        with:
+          url: http://localhost:8200
+          role: unknown
+          secrets: secret/data/aegis/fixture password | NOT_SET
+      - id: missing-path
+        uses: ./common/vault-inject-secrets
+        continue-on-error: true
+        with:
+          url: http://localhost:8200
+          role: aegis-ci
+          secrets: secret/data/aegis/missing password | NOT_SET
+      - id: missing-key
+        uses: ./common/vault-inject-secrets
+        continue-on-error: true
+        with:
+          url: http://localhost:8200
+          role: aegis-ci
+          secrets: secret/data/aegis/fixture missing | NOT_SET
+      - name: An unknown role, a missing path, and a missing key stop the action
+        env:
+          OUTCOMES: ${{ steps.unknown-role.outcome }} ${{ steps.missing-path.outcome }} ${{ steps.missing-key.outcome }}
+        run: |
+          test "$OUTCOMES" = "failure failure failure"
+          test -z "${NOT_SET:-}"
+
   test-deploy-deploy-fe:
     # PRs only: when the release PR is merged to main, deploy-fe already points to the new vX.Y.Z tag that the release-please workflow is creating.
     if: github.event_name == 'pull_request'

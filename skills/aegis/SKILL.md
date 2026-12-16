@@ -23,7 +23,7 @@ Each workflow step that the index below covers calls an Aegis action. All jabard
    ```
 
    If the command fails (for example, without an SSH key), use `gh`. Get the tag from `gh api repos/jabardigitalservice/aegis/releases/latest --jq .tag_name`, then the SHA from `gh api repos/jabardigitalservice/aegis/commits/<tag> --jq .sha`. If both fail, use `@v2` and tell the user that you did not look up the full version. A pin request gets a full tag or a SHA. When the version form matches what the user needs and each Aegis `uses` has the same version, this step is done.
-3. Write the step. Use `uses: jabardigitalservice/aegis/<domain>/<action>@<version>`, set each required input from the index, and take credentials from `secrets.*`. Write the trigger, `concurrency`, `environment`, and `permissions` in the workflow, because a composite action cannot set them. When each required input in the index has a value, this step is done.
+3. Write the step. Use `uses: jabardigitalservice/aegis/<domain>/<action>@<version>`, set each required input from the index, and take credentials from `secrets.*`. If the user keeps them in Vault, use `common/vault-inject-secrets` and `env.*` instead. Write the trigger, `concurrency`, `environment`, and `permissions` in the workflow, because a composite action cannot set them. When each required input in the index has a value, this step is done.
 4. Optional inputs. The index does not list all inputs, for example the Dockerfile path or the Node version. If you need such an input, read the `action.yml` of that action. It is the source of truth for all inputs:
 
    - If this skill is installed as a plugin: `../../<domain>/<action>/action.yml` from the folder of this skill. It contains the `v2` release from the last plugin install or update.
@@ -55,6 +55,18 @@ If the workflow sends a deploy notification to Telegram, use this action. It is 
 - Required inputs: `token`, `to` (chat ID), `service` (service name in the message). Optional: `topic-id` (forum group), `environment` (default `production` for a release, the branch name for a push).
 - The message text has the fixed JSA format (environment, actor, service, commit link). No input changes the text.
 - It needs a Linux runner with Docker.
+
+### `common/vault-inject-secrets`
+
+If a workflow reads secrets from HashiCorp Vault (KV v2), use this action. Put it immediately before the steps that need the values.
+
+- Only the user knows the Vault address, the role, the paths, and the keys. If the request does not give them, ask for them before you write the workflow. Do not write a placeholder or a guessed value.
+- Required inputs: `url` (from a variable, for example `${{ vars.VAULT_ADDR }}`), `role`, `secrets` (one entry per line: `secret/data/web/staging harbor_password | HARBOR_PASSWORD ;`).
+- The path has `/data/` after the mount. If the user gives `secret/web/staging`, write `secret/data/web/staging`.
+- The job needs `permissions` with `contents: read` and `id-token: write`. If the Vault role is bound to an environment, the job also needs that `environment`.
+- The login uses GitHub OIDC only. There is no input for a Vault token, so do not add a `VAULT_TOKEN` secret.
+- The action has no outputs. Later steps read the values as environment variables. For the input of another action, write `${{ env.HARBOR_PASSWORD }}`.
+- If Vault has no GitHub login yet, send the user to "Set up Vault" in the Aegis README.
 
 ### `deploy/deploy-fe`
 

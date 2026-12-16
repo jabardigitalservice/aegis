@@ -74,6 +74,7 @@ In Claude Code, the plugin content comes from the `v1` tag, not from `main`. The
 | [`fe/setup-node-cache`](#fesetup-node-cache) | Sets up Node.js and the dependency cache, then installs from the lockfile |
 | [`common/docker-build-push`](#commondocker-build-push) | Builds a Docker image with a layer cache, then pushes all tags to the registry |
 | [`common/telegram-notify`](#commontelegram-notify) | Sends a JSA-format deploy notification to Telegram |
+| [`common/vault-inject-secrets`](#commonvault-inject-secrets) | Reads secrets from HashiCorp Vault with a GitHub OIDC login and exports them as environment variables |
 | [`deploy/deploy-fe`](#deploydeploy-fe) | Sets up Node, builds the frontend, builds and pushes the image, and optionally sends a Telegram notification, in one step |
 | [`deploy/update-image-tag`](#deployupdate-image-tag) | Sets the image tag in a YAML file of a manifest repository, then commits and pushes with a deploy key |
 
@@ -189,6 +190,96 @@ The default environment is `production` for a release and the branch name for a 
     topic-id: ${{ secrets.TELEGRAM_TOPIC_ID }}
     service: REALTIME services
 ```
+
+### common/vault-inject-secrets
+
+The action reads secrets from the KV v2 engine of HashiCorp Vault and exports them as environment variables for the later steps of the job. It calls [`hashicorp/vault-action`](https://github.com/hashicorp/vault-action), which masks each value in the log.
+
+The login uses GitHub OIDC: GitHub signs a short-lived ID token for the job, and Vault examines it. The repository stores no Vault credential, so the action has no input for a Vault token. The job needs the `id-token: write` permission. A pull request from a fork does not get an ID token.
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `url` | required | Address of the Vault server, for example `https://vault.example.com`. Its certificate must come from a public certificate authority |
+| `role` | required | Vault role that the workflow logs in with |
+| `secrets` | required | The secrets to read, one entry per line: `<path> <key> \| <ENV_NAME> ;` |
+
+The path in `secrets` is the API path, with `/data/` after the mount. For the secret `web/staging` in the mount `secret`, write `secret/data/web/staging`. The key `*` exports all keys of the path.
+
+Example: the registry credentials come from Vault. The role and the path change with the environment.
+
+```yaml
+jobs:
+  deploy:
+    runs-on: self-hosted
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jabardigitalservice/aegis/common/vault-inject-secrets@v2
+        with:
+          url: ${{ vars.VAULT_ADDR }}
+          role: web-staging
+          secrets: |
+            secret/data/web/staging harbor_username | HARBOR_USERNAME ;
+            secret/data/web/staging harbor_password | HARBOR_PASSWORD ;
+      - uses: jabardigitalservice/aegis/deploy/deploy-fe@v2
+        with:
+          registry: registry.example.com
+          image: <project>/<image>
+          username: ${{ env.HARBOR_USERNAME }}
+          password: ${{ env.HARBOR_PASSWORD }}
+```
+
+Behavior:
+
+- Each later step in the job can read the variables, also the install scripts of npm packages. Call the action immediately before the steps that need the values.
+- A frontend build writes its variables (for example `VITE_API_URL`) into public files. Do not give a secret value to a frontend build.
+- With the key `*`, each person who can write to the path can set any variable in the job, for example `NODE_OPTIONS`. Name the keys one by one if other people can write to the path.
+- If Vault rejects the login, or if a path or a key does not exist, the action stops with an error and exports nothing.
+- If the error is `Response code 403 (Forbidden)`, the policy of the role does not include the path. Make sure that the path contains `/data/` and has no typing error.
+
+#### Set up Vault
+
+A Vault administrator does these steps. The Vault server must have HTTPS access to `token.actions.githubusercontent.com`, because it gets the public keys of GitHub there.
+
+1. Turn on the GitHub login. Do this one time for each Vault server:
+
+   ```bash
+   vault auth enable jwt
+   vault write auth/jwt/config \
+     oidc_discovery_url=https://token.actions.githubusercontent.com \
+     bound_issuer=https://token.actions.githubusercontent.com
+   ```
+
+2. Make a policy that can only read the path of one environment:
+
+   ```bash
+   vault policy write web-staging - <<'EOF'
+   path "secret/data/web/staging" {
+     capabilities = ["read"]
+   }
+   EOF
+   ```
+
+3. Make a role for one repository and one environment:
+
+   ```bash
+   vault write auth/jwt/role/web-staging - <<'EOF'
+   {
+     "role_type": "jwt",
+     "user_claim": "repository",
+     "bound_audiences": ["https://github.com/<organization>"],
+     "bound_claims": { "repository": "<organization>/web", "environment": "staging" },
+     "token_policies": ["web-staging"],
+     "token_ttl": "5m",
+     "token_max_ttl": "5m"
+   }
+   EOF
+   ```
+
+Always set `repository` in `bound_claims`. Without it, each repository in the organization can log in with the role. The `environment` claim exists only if the job sets `environment`. Keep the token time short, because the action does not revoke the Vault token after the job.
 
 ### deploy/deploy-fe
 
