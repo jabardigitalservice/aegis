@@ -315,8 +315,8 @@ If the input or Vault supplies a Telegram token, `deploy-fe` sends a deploy noti
 | `username` | `''` | Registry username, required unless mapped from Vault |
 | `password` | `''` | Registry password or token, required unless mapped from Vault |
 | `vault-url` | `''` | Vault server address |
-| `vault-role` | `''` | JWT role for this repository and environment |
-| `vault-secrets` | `''` | KV v2 mappings, one per line |
+| `vault-role` | `''` | Vault role of the organization |
+| `vault-secrets` | `''` | The keys to read, one entry per line, in the [format of `common/vault-inject-secrets`](#commonvault-inject-secrets) |
 | `node-version` | `lts/*` | Node.js version |
 | `working-directory` | `.` | Folder that contains `package.json` and the lockfile |
 | `build-script` | `build` | Name of the build script in `package.json` |
@@ -335,7 +335,7 @@ If the input or Vault supplies a Telegram token, `deploy-fe` sends a deploy noti
 
 #### Optional Vault login
 
-Set all three Vault inputs together and grant the job `contents: read` and `id-token: write`. Follow the [Vault setup](#commonvault-inject-secrets) for GitHub OIDC. Without these inputs the action skips Vault.
+Set all three Vault inputs together and grant the job `contents: read` and `id-token: write`. Follow [Set up Vault](#set-up-vault) for the GitHub login. The login uses the mount `github`. Without these inputs the action skips Vault.
 
 ```yaml
 - uses: jabardigitalservice/aegis/deploy/deploy-fe@v2
@@ -343,12 +343,12 @@ Set all three Vault inputs together and grant the job `contents: read` and `id-t
     registry: registry.example.com
     image: project/web
     vault-url: ${{ vars.VAULT_ADDR }}
-    vault-role: web-staging
+    vault-role: jabardigitalservice-org
     vault-secrets: |
-      secret/data/web/staging username | AEGIS_REGISTRY_USERNAME ;
-      secret/data/web/staging password | AEGIS_REGISTRY_PASSWORD ;
-      secret/data/web/staging bot | AEGIS_TELEGRAM_TOKEN ;
-      secret/data/web/staging chat | AEGIS_TELEGRAM_TO ;
+      secret/data/jabardigitalservice/shared/registry DOCKER_USER | AEGIS_REGISTRY_USERNAME
+      secret/data/jabardigitalservice/shared/registry DOCKER_PASS | AEGIS_REGISTRY_PASSWORD
+      secret/data/${{ github.repository }}/prod TELEGRAM_TOKEN | AEGIS_TELEGRAM_TOKEN
+      secret/data/${{ github.repository }}/prod TELEGRAM_TO | AEGIS_TELEGRAM_TO
 ```
 
 Each nonempty direct input takes precedence over its mapped value. Use the exact aliases above for credentials. Omit both Telegram mappings to skip notifications when no token input is set. Other mappings are available to the build under their chosen names.

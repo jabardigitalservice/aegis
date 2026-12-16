@@ -30,6 +30,15 @@ secret/data/app chat | AEGIS_TELEGRAM_TO'
 AEGIS_TELEGRAM_TOKEN=bot AEGIS_TELEGRAM_TO=-123 bash "$check"
 grep -Fxq 'token=bot' "$GITHUB_OUTPUT"
 grep -Fxq 'to=-123' "$GITHUB_OUTPUT"
+# One entry per line without ;, with LF and CRLF line ends. Each alias is on a line that is not the last.
+list=$'secret/data/app user | AEGIS_REGISTRY_USERNAME\nsecret/data/app pass | AEGIS_REGISTRY_PASSWORD\nsecret/data/app bot | AEGIS_TELEGRAM_TOKEN\nsecret/data/app chat | AEGIS_TELEGRAM_TO\nsecret/data/app message | APP_MESSAGE\n'
+for VAULT_SECRETS in "$list" "${list//$'\n'/$'\r\n'}" "${list//$'\n'/$' ;\r\n'}"; do
+  : > "$GITHUB_OUTPUT"
+  USER_INPUT='' PASSWORD_INPUT='' AEGIS_TELEGRAM_TOKEN=bot AEGIS_TELEGRAM_TO=-123 bash "$check"
+  diff "$GITHUB_OUTPUT" - <<< $'username=user\npassword=a b&c\ntoken=bot\nto=-123'
+done
+# An alias that is only a part of a longer name does not match.
+reject username USER_INPUT= VAULT_SECRETS=$'secret/data/app user | AEGIS_REGISTRY_USERNAME_OLD\nsecret/data/app user | MY_AEGIS_REGISTRY_USERNAME\nsecret/data/app pass | AEGIS_REGISTRY_PASSWORD'
 : > "$GITHUB_OUTPUT"
 unset VAULT_URL VAULT_ROLE VAULT_SECRETS
 PASSWORD_INPUT=$'first\nAEGIS_END\nsecond' bash "$check"

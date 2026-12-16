@@ -21,11 +21,11 @@ inputs:
     required: false
     default: ''
   vault-role:
-    description: Vault JWT role for this repository and environment.
+    description: Vault role of the organization.
     required: false
     default: ''
   vault-secrets:
-    description: KV v2 mappings for common/vault-inject-secrets, one per line.
+    description: The keys to read, in the same format as the input secrets of common/vault-inject-secrets, one entry per line.
     required: false
     default: ''
   node-version:

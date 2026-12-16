@@ -11,7 +11,7 @@ fi
 # Only consume environment variables explicitly mapped by this caller.
 credential() {
   local name=$1 value=$2 alias=$3
-  if [[ -z $value && ${VAULT_SECRETS:-} =~ \|[[:space:]]*${alias}[[:space:]]*(\;|$) ]]; then
+  if [[ -z $value && ${VAULT_SECRETS:-} =~ \|[[:space:]]*${alias}[[:space:]]*(\;|$'\n'|$) ]]; then
     value=${!alias:-}
     [[ -n $value ]] || die "Vault returned no value for $alias."
   fi

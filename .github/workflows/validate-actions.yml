@@ -183,9 +183,9 @@ jobs:
           vault-url: http://localhost:8200
           vault-role: aegis-ci
           vault-secrets: |
-            secret/data/${{ github.repository }}/deploy user | AEGIS_REGISTRY_USERNAME ;
-            secret/data/${{ github.repository }}/deploy pass | AEGIS_REGISTRY_PASSWORD ;
-            secret/data/${{ github.repository }}/deploy message | APP_MESSAGE ;
+            secret/data/${{ github.repository }}/deploy user | AEGIS_REGISTRY_USERNAME
+            secret/data/${{ github.repository }}/deploy pass | AEGIS_REGISTRY_PASSWORD
+            secret/data/${{ github.repository }}/deploy message | APP_MESSAGE
       - name: The build received the public fixture value
         if: github.event_name == 'pull_request'
         run: grep -q public-fixture tests/fixtures/fe-app/dist/index.html
