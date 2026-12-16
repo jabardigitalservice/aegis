@@ -134,34 +134,41 @@ jobs:
       - uses: actions/checkout@v7
       - name: Input and permission check
         run: bash tests/common/vault-inject-secrets/check.test.sh
-      # The same commands as the Vault setup in the README, without the environment claim, because this job has no environment.
-      - name: Set up the GitHub login, the policy, the role, and a secret in Vault
+      # The same commands as the Vault setup in the README, then the secrets for the tests.
+      - name: Set up the GitHub login, the policy, the role, and the secrets in Vault
         env:
           CONTAINER: ${{ job.services.vault.id }}
         run: |
           vault() { docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=ci-root "$CONTAINER" vault "$@"; }
-          vault auth enable jwt
-          vault write auth/jwt/config \
+          vault auth enable -path=github jwt
+          vault write auth/github/config \
             oidc_discovery_url=https://token.actions.githubusercontent.com \
             bound_issuer=https://token.actions.githubusercontent.com
-          vault policy write aegis-ci - <<'EOF'
-          path "secret/data/aegis/*" {
+          accessor=$(vault read -field=accessor sys/auth/github)
+          vault policy write aegis-ci - <<EOF
+          path "secret/data/{{identity.entity.aliases.$accessor.metadata.repository}}/*" {
+            capabilities = ["read"]
+          }
+          path "secret/data/$GITHUB_REPOSITORY_OWNER/shared/*" {
             capabilities = ["read"]
           }
           EOF
-          vault write auth/jwt/role/aegis-ci - <<EOF
+          vault write auth/github/role/aegis-ci - <<EOF
           {
             "role_type": "jwt",
             "user_claim": "repository",
             "bound_audiences": ["https://github.com/$GITHUB_REPOSITORY_OWNER"],
-            "bound_claims": { "repository": "$GITHUB_REPOSITORY" },
+            "bound_claims": { "repository_owner": "$GITHUB_REPOSITORY_OWNER" },
+            "claim_mappings": { "repository": "repository" },
             "token_policies": ["aegis-ci"],
             "token_ttl": "5m",
             "token_max_ttl": "5m"
           }
           EOF
-          vault kv put -mount=secret aegis/fixture password='fixture & value' key=$'fixture line 1\nfixture line 2'
-          vault kv put -mount=secret aegis/deploy user=ci pass=ci message=public-fixture
+          vault kv put -mount=secret "$GITHUB_REPOSITORY/fixture" password='fixture & value' key=$'fixture line 1\nfixture line 2'
+          vault kv put -mount=secret "$GITHUB_REPOSITORY_OWNER/shared/fixture" password=shared-fixture
+          vault kv put -mount=secret "$GITHUB_REPOSITORY_OWNER/other-repository/fixture" password=other-fixture
+          vault kv put -mount=secret "$GITHUB_REPOSITORY/deploy" user=ci pass=ci message=public-fixture
       # Exercise the checkout before the first release containing the Vault action.
       - name: Use the local Vault action in Deploy FE
         if: github.event_name == 'pull_request'
@@ -176,9 +183,9 @@ jobs:
           vault-url: http://localhost:8200
           vault-role: aegis-ci
           vault-secrets: |
-            secret/data/aegis/deploy user | AEGIS_REGISTRY_USERNAME ;
-            secret/data/aegis/deploy pass | AEGIS_REGISTRY_PASSWORD ;
-            secret/data/aegis/deploy message | APP_MESSAGE ;
+            secret/data/${{ github.repository }}/deploy user | AEGIS_REGISTRY_USERNAME ;
+            secret/data/${{ github.repository }}/deploy pass | AEGIS_REGISTRY_PASSWORD ;
+            secret/data/${{ github.repository }}/deploy message | APP_MESSAGE ;
       - name: The build received the public fixture value
         if: github.event_name == 'pull_request'
         run: grep -q public-fixture tests/fixtures/fe-app/dist/index.html
@@ -187,43 +194,45 @@ jobs:
           url: http://localhost:8200
           role: aegis-ci
           secrets: |
-            secret/data/aegis/fixture password | FIXTURE_PASSWORD ;
-            secret/data/aegis/fixture key | FIXTURE_KEY ;
+            secret/data/${{ github.repository }}/fixture password | FIXTURE_PASSWORD
+            secret/data/${{ github.repository }}/fixture key | FIXTURE_KEY
+            secret/data/${{ github.repository_owner }}/shared/fixture password | SHARED_PASSWORD
       - name: The later steps have the values
         run: |
           test "$FIXTURE_PASSWORD" = 'fixture & value'
           test "$FIXTURE_KEY" = $'fixture line 1\nfixture line 2'
+          test "$SHARED_PASSWORD" = shared-fixture
       - id: unknown-role
         uses: ./common/vault-inject-secrets
         continue-on-error: true
         with:
           url: http://localhost:8200
           role: unknown
-          secrets: secret/data/aegis/fixture password | NOT_SET
+          secrets: secret/data/${{ github.repository }}/fixture password | NOT_SET
       - id: missing-path
         uses: ./common/vault-inject-secrets
         continue-on-error: true
         with:
           url: http://localhost:8200
           role: aegis-ci
-          secrets: secret/data/aegis/missing password | NOT_SET
-      - id: denied-path
+          secrets: secret/data/${{ github.repository }}/missing password | NOT_SET
+      - id: other-repository
         uses: ./common/vault-inject-secrets
         continue-on-error: true
         with:
           url: http://localhost:8200
           role: aegis-ci
-          secrets: secret/data/other/fixture password | NOT_SET
+          secrets: secret/data/${{ github.repository_owner }}/other-repository/fixture password | NOT_SET
       - id: missing-key
         uses: ./common/vault-inject-secrets
         continue-on-error: true
         with:
           url: http://localhost:8200
           role: aegis-ci
-          secrets: secret/data/aegis/fixture missing | NOT_SET
-      - name: An unknown role, a missing path, a denied path, and a missing key stop the action
+          secrets: secret/data/${{ github.repository }}/fixture missing | NOT_SET
+      - name: An unknown role, a missing path, a path of another repository, and a missing key stop the action
         env:
-          OUTCOMES: ${{ steps.unknown-role.outcome }} ${{ steps.missing-path.outcome }} ${{ steps.denied-path.outcome }} ${{ steps.missing-key.outcome }}
+          OUTCOMES: ${{ steps.unknown-role.outcome }} ${{ steps.missing-path.outcome }} ${{ steps.other-repository.outcome }} ${{ steps.missing-key.outcome }}
         run: |
           test "$OUTCOMES" = "failure failure failure failure"
           test -z "${NOT_SET:-}"

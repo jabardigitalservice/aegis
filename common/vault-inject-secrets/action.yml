@@ -8,16 +8,22 @@ inputs:
   role:
     description: Vault role of the JWT auth method that this workflow logs in with.
     required: true
+  path:
+    description: Mount of the GitHub login (JWT auth method) in Vault.
+    required: false
+    default: github
   secrets:
-    description: The keys to read, one entry per line in the form <path> <key> | <ENV_NAME> ; The path has /data/ after the mount, for example secret/data/web/staging harbor_password | HARBOR_PASSWORD ;
+    description: The keys to read, one entry per line in the form <path> <key> | <ENV_NAME>. The path has /data/ after the mount, for example secret/data/<owner>/<repository>/prod DB_URL | DATABASE_URL.
     required: true
 
 runs:
   using: composite
   steps:
-    - shell: bash
+    - id: check
+      shell: bash
       env:
         VAULT_URL: ${{ inputs.url }}
+        AUTH_PATH: ${{ inputs.path }}
         ROLE: ${{ inputs.role }}
         SECRETS: ${{ inputs.secrets }}
       run: bash "$GITHUB_ACTION_PATH/check.sh"
@@ -27,9 +33,10 @@ runs:
       uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc  # v4.0.0
       with:
         method: jwt
+        path: ${{ inputs.path }}
         url: ${{ inputs.url }}
         role: ${{ inputs.role }}
-        secrets: ${{ inputs.secrets }}
+        secrets: ${{ steps.check.outputs.secrets }}
 
     # For a path that the policy does not allow, vault-action prints only "Response code 403 (Forbidden)", without the path.
     - if: failure() && steps.vault.outcome == 'failure'

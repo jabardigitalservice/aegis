@@ -200,18 +200,22 @@ The login uses GitHub OIDC: GitHub signs a short-lived ID token for the job, and
 | Input | Default | Description |
 | --- | --- | --- |
 | `url` | required | Address of the Vault server, for example `https://vault.example.com`. Its certificate must come from a public certificate authority |
-| `role` | required | Vault role that the workflow logs in with |
-| `secrets` | required | The keys to read, one entry per line: `<path> <key> \| <ENV_NAME> ;` |
+| `role` | required | Vault role that the workflow logs in with. One role serves all repositories of the organization |
+| `path` | `github` | Mount of the GitHub login in Vault |
+| `secrets` | required | The keys to read, one entry per line: `<path> <key> \| <ENV_NAME>` |
 
-The path in `secrets` is the API path, with `/data/` after the mount. For the secret `web/staging` in the mount `secret`, write `secret/data/web/staging`. The key `*` exports all keys of the path.
+The path in `secrets` is the API path, with `/data/` after the mount. For the secret `jabardigitalservice/web/prod` in the mount `secret`, write `secret/data/jabardigitalservice/web/prod`. The key `*` exports all keys of the path.
 
-Example: the registry credentials come from Vault. The role and the path change with the environment.
+An entry cannot span two lines. A `;` at the end of an entry is optional. To write two entries on one line, put a `;` between them.
+
+Each repository can read two groups of paths: its own path `secret/data/<organization>/<repository>/*`, and the shared path `secret/data/<organization>/shared/*`.
+
+Example: the database URL comes from the path of the repository. The registry credentials come from the shared path.
 
 ```yaml
 jobs:
   deploy:
     runs-on: self-hosted
-    environment: staging
     permissions:
       contents: read
       id-token: write
@@ -220,16 +224,18 @@ jobs:
       - uses: jabardigitalservice/aegis/common/vault-inject-secrets@v2
         with:
           url: ${{ vars.VAULT_ADDR }}
-          role: web-staging
+          role: jabardigitalservice-org
           secrets: |
-            secret/data/web/staging harbor_username | HARBOR_USERNAME ;
-            secret/data/web/staging harbor_password | HARBOR_PASSWORD ;
-      - uses: jabardigitalservice/aegis/deploy/deploy-fe@v2
+            secret/data/${{ github.repository }}/prod DB_URL | DATABASE_URL
+            secret/data/jabardigitalservice/shared/registry DOCKER_USER | DOCKER_USER
+            secret/data/jabardigitalservice/shared/registry DOCKER_PASS | DOCKER_PASS
+      - uses: jabardigitalservice/aegis/common/docker-build-push@v2
         with:
           registry: registry.example.com
           image: <project>/<image>
-          username: ${{ env.HARBOR_USERNAME }}
-          password: ${{ env.HARBOR_PASSWORD }}
+          username: ${{ env.DOCKER_USER }}
+          password: ${{ env.DOCKER_PASS }}
+      - run: ./migrate.sh  # A script of your project that reads DATABASE_URL.
 ```
 
 Behavior:
@@ -240,7 +246,7 @@ Behavior:
 - If a path has no `/data/`, the action stops before the login and names the path.
 - If Vault rejects the login, or if a path or a key does not exist, the action stops with an error and exports nothing.
 - If the error is only `Response code 403 (Forbidden)`, the policy of the Vault role does not allow a path in `secrets`. Make sure that the path has no typing error, or ask a Vault administrator to add the path to the policy.
-- If the error is `failed to retrieve vault token`, Vault rejected the login. With code 403, the GitHub login is not set up in Vault. With code 400, the role does not exist or its claims do not match the job.
+- If the error is `failed to retrieve vault token`, Vault rejected the login. With code 403, Vault has no login at the mount in `path`. With code 400, the role does not exist or its claims do not match the job.
 
 #### Set up Vault
 
@@ -249,39 +255,50 @@ A Vault administrator does these steps. The Vault server must have HTTPS access 
 1. Turn on the GitHub login. Do this one time for each Vault server:
 
    ```bash
-   vault auth enable jwt
-   vault write auth/jwt/config \
+   vault auth enable -path=github jwt
+   vault write auth/github/config \
      oidc_discovery_url=https://token.actions.githubusercontent.com \
      bound_issuer=https://token.actions.githubusercontent.com
    ```
 
-2. Make a policy that can only read the path of one environment:
+2. Make one policy for all repositories of the organization. Vault puts the name of the repository that logs in (for example `jabardigitalservice/web`) into the first path. The accessor is the ID that Vault gave to the mount `github`:
 
    ```bash
-   vault policy write web-staging - <<'EOF'
-   path "secret/data/web/staging" {
+   accessor=$(vault read -field=accessor sys/auth/github)
+   vault policy write jabardigitalservice-org - <<EOF
+   path "secret/data/{{identity.entity.aliases.$accessor.metadata.repository}}/*" {
+     capabilities = ["read"]
+   }
+   path "secret/data/jabardigitalservice/shared/*" {
      capabilities = ["read"]
    }
    EOF
    ```
 
-3. Make a role for one repository and one environment:
+3. Make one role for all repositories of the organization. `claim_mappings` gives the repository name to the policy:
 
    ```bash
-   vault write auth/jwt/role/web-staging - <<'EOF'
+   vault write auth/github/role/jabardigitalservice-org - <<'EOF'
    {
      "role_type": "jwt",
      "user_claim": "repository",
-     "bound_audiences": ["https://github.com/<organization>"],
-     "bound_claims": { "repository": "<organization>/web", "environment": "staging" },
-     "token_policies": ["web-staging"],
+     "bound_audiences": ["https://github.com/jabardigitalservice"],
+     "bound_claims": { "repository_owner": "jabardigitalservice" },
+     "claim_mappings": { "repository": "repository" },
+     "token_policies": ["jabardigitalservice-org"],
      "token_ttl": "5m",
      "token_max_ttl": "5m"
    }
    EOF
    ```
 
-Always set `repository` in `bound_claims`. Without it, each repository in the organization can log in with the role. The `environment` claim exists only if the job sets `environment`. Keep the token time short, because the action does not revoke the Vault token after the job.
+Always set `repository_owner` in `bound_claims`. GitHub signs the ID tokens of all organizations, and a workflow of any organization can request a token for any audience. Thus `bound_audiences` alone does not protect the role. Without `repository_owner`, a repository of another organization can log in and read the shared path.
+
+Keep the token time short, because the action does not revoke the Vault token after the job.
+
+> [!WARNING]
+> - A job on any branch of a repository can read all paths of that repository, also `/prod`. The role does not examine the branch or the environment.
+> - If the organization has a repository with the name `shared`, its own path is the shared path. All repositories can then read the secrets of that repository.
 
 ### deploy/deploy-fe
 

@@ -61,11 +61,12 @@ If the workflow sends a deploy notification to Telegram, use this action. It is 
 If a workflow reads secrets from HashiCorp Vault (KV v2), use this action. Put it immediately before the steps that need the values.
 
 - Only the user knows the Vault address, the role, the paths, and the keys. If the request does not give them, ask for them before you write the workflow. Do not write a placeholder or a guessed value.
-- Required inputs: `url` (from a variable, for example `${{ vars.VAULT_ADDR }}`), `role`, `secrets` (one entry per line: `secret/data/web/staging harbor_password | HARBOR_PASSWORD ;`).
-- The path has `/data/` after the mount. If the user gives `secret/web/staging`, write `secret/data/web/staging`.
-- The job needs `permissions` with `contents: read` and `id-token: write`. If the Vault role is bound to an environment, the job also needs that `environment`.
+- Required inputs: `url` (from a variable, for example `${{ vars.VAULT_ADDR }}`), `role`, `secrets` (one entry per line, without `;`: `secret/data/${{ github.repository }}/prod DB_URL | DATABASE_URL`). Optional: `path`, the mount of the GitHub login (default `github`).
+- The path has `/data/` after the mount. If the user gives `secret/jabardigitalservice/web/prod`, write `secret/data/jabardigitalservice/web/prod`.
+- One Vault role serves all repositories of the organization. A repository can read only its own path `secret/data/${{ github.repository }}/*` and the shared path `secret/data/jabardigitalservice/shared/*`, for example for registry credentials.
+- The job needs `permissions` with `contents: read` and `id-token: write`.
 - The login uses GitHub OIDC only. There is no input for a Vault token, so do not add a `VAULT_TOKEN` secret.
-- The action has no outputs. Later steps read the values as environment variables. For the input of another action, write `${{ env.HARBOR_PASSWORD }}`.
+- The action has no outputs. Later steps read the values as environment variables. For the input of another action, write `${{ env.DOCKER_PASS }}`.
 - If Vault has no GitHub login yet, send the user to "Set up Vault" in the Aegis README.
 
 ### `deploy/deploy-fe`
