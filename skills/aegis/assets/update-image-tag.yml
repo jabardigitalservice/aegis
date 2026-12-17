@@ -1,0 +1,6 @@
+- uses: jabardigitalservice/aegis/deploy/update-image-tag@v2
+  with:
+    repository: ${{ vars.GITLAB_REPOSITORY_URL }}
+    ssh-key: ${{ secrets.GITLAB_DEPLOY_KEY }}
+    file: CHANGE-ME/staging/values.yaml
+    path: .images[0].newTag

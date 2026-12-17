@@ -1,11 +1,17 @@
 ---
 name: aegis
-description: Aegis provides reusable GitHub Actions steps for CI/CD. Use these steps when you write or update a GitHub Actions CI/CD workflow for a jabardigitalservice repository. Also use them if the user asks for Aegis by name.
+description: Use Aegis composite actions to write or update GitHub Actions CI/CD workflows for jabardigitalservice repositories. Use when the user asks for Aegis by name or requests dummy values, sample inputs, or example YAML for one or all Aegis actions.
 ---
 
 # Aegis
 
 Each workflow step that the index below covers calls an Aegis action. All jabardigitalservice repositories then share one tested implementation.
+
+## Dummy values
+
+For `$aegis dummy-values` or a request for dummy inputs or example YAML, use [Dummy input examples](references/dummy-values.md). Show one labeled YAML step per requested action. If the user names no action or asks for every action, cover the entire index. Include optional inputs when requested and show dependent input groups together. If an action or input has no example, check its `action.yml` and generate a dummy value in the format it expects.
+
+Use the examples as documentation snippets by default. Use synthetic names, reserved `.example` hosts, and dummy `secrets.*` or `vars.*` references. Keep the GitHub references in the update-image-tag template. Generate these values without requesting real configuration, including for Vault and GitOps. If the user asks for a workflow file with dummy values, disable the example job with `if: ${{ false }}` and identify the values to replace before enabling it.
 
 ## Steps
 
@@ -71,7 +77,7 @@ If the workflow sends a deploy notification to Telegram, use this action. It is 
 
 If a workflow reads secrets from HashiCorp Vault (KV v2), use this action. Put it immediately before the steps that need the values.
 
-- Only the user knows the Vault address, the role, the paths, and the keys. If the request does not give them, ask for them before you write the workflow. Do not write a placeholder or a guessed value.
+- For a runnable workflow, ask for any missing Vault address, role, paths, or keys before writing it. Use the dummy-values mode for examples.
 - Required inputs: `url` (from a variable, for example `${{ vars.VAULT_ADDR }}`), `role`, `secrets` (one entry per line, without `;`: `secret/data/${{ github.repository }}/prod DB_URL | DATABASE_URL`). Optional: `path`, the mount of the GitHub login (default `github`).
 - The path has `/data/` after the mount. If the user gives `secret/<organization>/web/prod`, write `secret/data/<organization>/web/prod`.
 - One Vault role serves all repositories of the organization. A repository can read only its own path `secret/data/${{ github.repository }}/*` and the shared path `secret/data/<organization>/shared/*`, for example for registry credentials.
@@ -94,7 +100,8 @@ If a Node frontend project (npm or pnpm) is built, packed into an image, and pus
 
 If a workflow writes the new image tag into a manifest repository, use this action. A manifest repository is a git repository with deploy YAML that a GitOps tool such as Argo CD reads. Put the action in the same job, after the image push (`deploy/deploy-fe` or `common/docker-build-push`).
 
-- Only the user knows the manifest repository, the YAML file, and the yq path. If the request does not give all three, ask for them before you write the workflow. Do not write a placeholder or a guessed value.
+- Generate the step from the [update-image-tag template](assets/update-image-tag.yml). For a plain `$aegis update-image-tag` request without project details, return the staging template with `CHANGE-ME` intact. For a runnable workflow, replace `CHANGE-ME` with the supplied manifest directory or use the supplied full file path. Confirm that the manifest uses `.images[0].newTag` or use the project's yq path. Ask for the missing file or path if you cannot determine it from the request or repository.
+- Use the template's GitHub variable and secret references unless the caller supplies different values. Configure `GITLAB_REPOSITORY_URL` with the GitLab project path, such as `group/manifests`. Set `GITLAB_DEPLOY_KEY` to the private deploy key with write access to that project.
 - Required inputs: `repository` (project path with subgroups, for example `group/manifests`), `ssh-key` (deploy key from `secrets.*`), `file` (YAML file), `path` (yq path, for example `.image.tag`).
 - Optional inputs: `host` (default `gitlab.com`), `known-hosts`, `branch` (default `main`), `tag`.
 - If the user gives an SSH URL such as `git@gitlab.com:group/manifests.git`, write `repository: group/manifests`. If the host is not gitlab.com, also set `host`, for example `host: github.com`. For gitlab.com, leave out `host`.
