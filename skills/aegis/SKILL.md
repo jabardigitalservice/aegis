@@ -1,17 +1,29 @@
 ---
 name: aegis
+<<<<<<< HEAD
+description: Aegis provides reusable GitHub Actions steps and workflows for CI/CD. Use them when writing or updating a jabardigitalservice workflow, setting up OSV-Scanner dependency scans, or responding to a request for Aegis by name.
+=======
 description: Use Aegis composite actions to write or update GitHub Actions CI/CD workflows for jabardigitalservice repositories. Use when the user asks for Aegis by name or requests dummy values, sample inputs, or example YAML for one or all Aegis actions.
+>>>>>>> origin/main
 ---
 
 # Aegis
 
 Each workflow step that the index below covers calls an Aegis action. All jabardigitalservice repositories then share one tested implementation.
 
+<<<<<<< HEAD
+## OSV-Scanner workflow
+
+For `$aegis osv-scanner` or a request for an OSV-Scanner dependency scan, use the [OSV-Scanner template](assets/osv-scanner.yml). Copy it to `.github/workflows/dependency-scan.yml` in the application repository when the user asks for a workflow file. The default trigger runs a full dependency scan every Monday at 12:30 UTC. Change the cron expression, or add pull request or manual triggers, when requested.
+
+Apply the version policy below to the reusable workflow reference. Use `common/osv-scan-sbom` in an existing job when the caller needs to scan an SBOM generated earlier in that job.
+=======
 ## Dummy values
 
 For `$aegis dummy-values` or a request for dummy inputs or example YAML, use [Dummy input examples](references/dummy-values.md). Show one labeled YAML step per requested action. If the user names no action or asks for every action, cover the entire index. Include optional inputs when requested and show dependent input groups together. If an action or input has no example, check its `action.yml` and generate a dummy value in the format it expects.
 
 Use the examples as documentation snippets by default. Use synthetic names, reserved `.example` hosts, and dummy `secrets.*` or `vars.*` references. Keep the GitHub references in the update-image-tag template. Generate these values without requesting real configuration, including for Vault and GitOps. If the user asks for a workflow file with dummy values, disable the example job with `if: ${{ false }}` and identify the values to replace before enabling it.
+>>>>>>> origin/main
 
 ## Steps
 
@@ -103,7 +115,7 @@ If a workflow writes the new image tag into a manifest repository, use this acti
 - Generate the step from the [update-image-tag template](assets/update-image-tag.yml). For a plain `$aegis update-image-tag` request without project details, return the staging template with `CHANGE-ME` intact. For a runnable workflow, replace `CHANGE-ME` with the supplied manifest directory or use the supplied full file path. Confirm that the manifest uses `.images[0].newTag` or use the project's yq path. Ask for the missing file or path if you cannot determine it from the request or repository.
 - Use the template's GitHub variable and secret references unless the caller supplies different values. Configure `GITLAB_REPOSITORY_URL` with the GitLab project path, such as `group/manifests`. Set `GITLAB_DEPLOY_KEY` to the private deploy key with write access to that project.
 - Required inputs: `repository` (project path with subgroups, for example `group/manifests`), `ssh-key` (deploy key from `secrets.*`), `file` (YAML file), `path` (yq path, for example `.image.tag`).
-- Optional inputs: `host` (default `gitlab.com`), `known-hosts`, `branch` (default `main`), `tag`.
+- Optional inputs: `host` (default `gitlab.com`), `known-hosts`, `branch` (default `master`), `tag`.
 - If the user gives an SSH URL such as `git@gitlab.com:group/manifests.git`, write `repository: group/manifests`. If the host is not gitlab.com, also set `host`, for example `host: github.com`. For gitlab.com, leave out `host`.
 - Leave out `known-hosts` for gitlab.com and github.com, because the action has their host keys. Another host needs it. Then take it from a variable, for example `${{ vars.MANIFESTS_KNOWN_HOSTS }}`, and do not write a host key from memory.
 - Leave `tag` empty to use the immutable tag of `common/docker-build-push` (`X.Y.Z` or `<branch>-<sha7>`). Do not pass `latest`.

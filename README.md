@@ -71,7 +71,7 @@ In Claude Code, the plugin content comes from the `v2` tag, not from `main`. The
 
 The reusable OSV-Scanner workflow checks the calling repository's supported dependency manifests and lockfiles for known vulnerabilities. On a pull request, it reports findings introduced by the change. A scheduled or manual run reports all findings on the scanned ref. This is software composition analysis (SCA). Use a separate SAST check for vulnerabilities in application source code.
 
-After the Aegis release that includes this workflow, add the following workflow to an application repository that has a committed lockfile. Change `main` to the application's default branch as needed. The schedule runs every Monday at 12:30 UTC. For an on-demand full scan, select the default branch when starting a manual run.
+After the Aegis release that includes this workflow, add the following workflow to an application repository that has a committed lockfile. The schedule runs every Monday at 12:30 UTC on the application's default branch. The Aegis skill generates the same template with `$aegis osv-scanner`.
 
 Aegis is private. In Aegis **Settings → Actions → General → Access**, allow the private application repository to use Aegis workflows. If the application repository restricts which actions and workflows can run, its policy must allow Aegis and Google's OSV-Scanner workflows. [GitHub's reusable workflow access rules](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations#access-to-reusable-workflows)
 
@@ -79,11 +79,8 @@ Aegis is private. In Aegis **Settings → Actions → General → Access**, allo
 name: Dependency vulnerability scan
 
 on:
-  pull_request:
-    branches: [main]
   schedule:
     - cron: '30 12 * * 1'
-  workflow_dispatch:
 
 jobs:
   dependency-scan:
@@ -94,7 +91,7 @@ jobs:
     uses: jabardigitalservice/aegis/.github/workflows/dependency-scan.yml@v2
 ```
 
-The scan fails its check on findings. Open the run under **Actions** and inspect the scanner job for details. GitHub only blocks merging if you make the pull request scan a required status check. Leave it optional during the pilot.
+Add `workflow_dispatch:` under `on` to enable on-demand full scans, or add `pull_request:` to report new findings on pull requests. The scan fails its check on findings. Open the run under **Actions** and inspect the scanner job for details. GitHub only blocks merging if you make the pull request scan a required status check. Leave it optional during the pilot.
 
 The workflow leaves GitHub Code Scanning uploads disabled. Download the SARIF report from the run's artifacts, including on private repositories without GitHub Code Security. Google's reusable workflows declare `security-events: write`, so callers must grant it even with Code Scanning upload disabled. Start with human-authored pull requests from branches in the same repository. Runs triggered by forks or Dependabot can receive a read-only token and may fail to start the scan. [GitHub's Dependabot permissions](https://docs.github.com/en/code-security/reference/supply-chain-security/troubleshoot-dependabot/dependabot-on-actions)
 
@@ -481,7 +478,7 @@ The action has the published host keys of gitlab.com and github.com, and it does
 | `repository` | required | Project path on the host, with subgroups, for example `group/manifests` |
 | `ssh-key` | required | Private deploy key with write access |
 | `known-hosts` | `''` | Host key lines of the host. Empty means the built-in keys of gitlab.com or github.com |
-| `branch` | `main` | Branch of the manifest repository |
+| `branch` | `master` | Branch of the manifest repository. Set `branch: main` for repositories using main |
 | `file` | required | Path of the YAML file, for example `apps/web/values.yaml` |
 | `path` | required | yq path of the tag value, for example `.image.tag` |
 | `tag` | `''` | The image tag. Empty means the immutable tag of `common/docker-build-push` |
