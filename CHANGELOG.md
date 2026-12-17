@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.2.0](https://github.com/jabardigitalservice/aegis/compare/v2.1.0...v2.2.0) (2026-12-17)
+
+
+### Features
+
+* update skill aegis ([db316d3](https://github.com/jabardigitalservice/aegis/commit/db316d394747650caccff6896fab3bbddb718552cff3183d183142e4a68d2e7c))
+* update skill aegis ([ce11d8a](https://github.com/jabardigitalservice/aegis/commit/ce11d8a361f163e8b09aa7cd1477a0d67f240526b709a4ba04bca0a158de028c))
+
 ## [2.1.0](https://github.com/jabardigitalservice/aegis/compare/v2.0.0...v2.1.0) (2026-12-16)
 
 
