@@ -1,6 +1,6 @@
 ---
 name: aegis
-description: Aegis composite actions for GitHub Actions workflows. Use when you write a CI/CD workflow.
+description: Use Aegis composite actions when writing or updating GitHub Actions CI/CD workflows for jabardigitalservice repositories or when the user explicitly requests Aegis.
 ---
 
 # Aegis
@@ -9,25 +9,29 @@ Each workflow step that the index below covers calls an Aegis action. All jabard
 
 ## Steps
 
-1. Match. Map each workflow step that you need to the action index. Write a step that matches no action as a normal step. When each workflow step has an action or is marked as a normal step, this step is done.
+1. Match. Read [Action routing](references/action-routing.md) to resolve an explicit mode such as `$aegis deploy-fe`, select actions from the workflow context, or offer mode choices when the request lacks context. Then read the selected entries in the action index. When each workflow step has an action or is marked as a normal step, this step is done.
 2. Select the version. Use one version form for all Aegis actions in the workflow:
 
    - `@v2`: the default. It always points to the latest `v2.x.y` release.
    - `@vX.Y.Z`, the full tag of the latest release: if the user needs a build that does not change (for example a production workflow) or asks for a pinned version, use this form. A full Aegis tag stays on its release commit. Only the major tag `v2` moves.
    - `@<sha>  # vX.Y.Z`: if the user or the policy of the caller repository requires a SHA pin, use this form.
 
-   The last two forms need the tag and the commit SHA of the latest release. Get them from the output line of this command. Column 1 is the SHA, column 2 is the tag, and pre-releases are filtered out:
+   For a full tag or SHA pin, find the latest stable release tag. Run the filter only after a successful SSH lookup:
 
    ```bash
-   git ls-remote --tags --refs --sort=-version:refname git@github.com:jabardigitalservice/aegis.git 'refs/tags/v*.*.*' | grep -E 'refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$' | head -1
+   tags=$(git ls-remote --tags --refs --sort=-version:refname \
+     git@github.com:jabardigitalservice/aegis.git 'refs/tags/v*.*.*') &&
+     printf '%s\n' "$tags" | awk '$2 ~ /^refs\/tags\/v[0-9]+\.[0-9]+\.[0-9]+$/ { print substr($2, 11); exit }'
    ```
 
-   If the command fails (for example, without an SSH key), use `gh`. Get the tag from `gh api repos/jabardigitalservice/aegis/releases/latest --jq .tag_name`, then the SHA from `gh api repos/jabardigitalservice/aegis/commits/<tag> --jq .sha`. If both fail, use `@v2` and tell the user that you did not look up the full version. A pin request gets a full tag or a SHA. When the version form matches what the user needs and each Aegis `uses` has the same version, this step is done.
-3. Write the step. Use `uses: jabardigitalservice/aegis/<domain>/<action>@<version>`, set each required input from the index, and take credentials from `secrets.*`. If the user keeps them in Vault, use `common/vault-inject-secrets` and `env.*` instead. Write the trigger, `concurrency`, `environment`, and `permissions` in the workflow, because a composite action cannot set them. When each required input in the index has a value, this step is done.
-4. Optional inputs. The index does not list all inputs, for example the Dockerfile path or the Node version. If you need such an input, read the `action.yml` of that action. It is the source of truth for all inputs:
+   If the SSH lookup fails or returns no matching tag, try `gh api repos/jabardigitalservice/aegis/releases/latest --jq .tag_name` and check that it returns a stable `vX.Y.Z` tag. For a SHA pin, resolve that tag to a commit with `gh api repos/jabardigitalservice/aegis/commits/<tag> --jq .sha`. If `gh` is unavailable, query the exact tag and its peeled ref with `git ls-remote --tags git@github.com:jabardigitalservice/aegis.git 'refs/tags/<tag>' 'refs/tags/<tag>^{}'`. Use the peeled SHA for an annotated tag or the direct SHA for a lightweight tag.
 
-   - If this skill is installed as a plugin: `../../<domain>/<action>/action.yml` from the folder of this skill. It contains the `v2` release from the last plugin install or update.
-   - In other cases: `gh api 'repos/jabardigitalservice/aegis/contents/<domain>/<action>/action.yml?ref=<ref>' --jq .content | base64 -d`. Here `<ref>` is `v2`, the full tag, or the SHA from step 2 (without the version comment).
+   If you cannot verify the required tag or commit SHA, leave the pin unresolved and tell the user what could not be verified. Use `@v2` only when a moving ref is acceptable. This step is done when every Aegis `uses` line has the same ref and that ref satisfies the requested version policy.
+3. Write the step. Use `uses: jabardigitalservice/aegis/<domain>/<action>@<version>`, set each required input from the index, and take credentials from `secrets.*`. If the user keeps them in Vault, use `common/vault-inject-secrets` and `env.*` instead. Write the trigger, `concurrency`, `environment`, and `permissions` in the workflow, because a composite action cannot set them. When each required input in the index has a value, this step is done.
+4. Optional inputs. The index does not list all inputs, for example the Dockerfile path or the Node version. If you need such an input, read the action's `action.yml` at the same ref as the workflow's `uses` line. It is the source of truth for all inputs.
+
+   - Fetch it with `gh api 'repos/jabardigitalservice/aegis/contents/<domain>/<action>/action.yml?ref=<ref>' --jq .content | base64 -d`. Here `<ref>` is `v2`, the full tag, or the SHA from step 2 (without the version comment).
+   - Use the plugin's bundled `../../<domain>/<action>/action.yml` only if you can verify that it comes from the commit the selected ref resolves to. The bundle reflects the last plugin install or update, and `v2` may have moved since then.
 
    If you cannot read the file, use only the inputs in the index. Tell the user that you did not look up the other inputs.
 
