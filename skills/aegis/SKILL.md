@@ -1,6 +1,6 @@
 ---
 name: aegis
-description: Use Aegis composite actions when writing or updating GitHub Actions CI/CD workflows for jabardigitalservice repositories or when the user explicitly requests Aegis.
+description: Aegis provides reusable GitHub Actions steps for CI/CD. Use these steps when you write or update a GitHub Actions CI/CD workflow for a jabardigitalservice repository. Also use them if the user asks for Aegis by name.
 ---
 
 # Aegis
