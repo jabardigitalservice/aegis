@@ -1,0 +1,4 @@
+interface:
+  display_name: "Aegis"
+  short_description: "Build workflows and sample Aegis action inputs"
+  default_prompt: "Use $aegis dummy-values to generate example inputs for every Aegis action."

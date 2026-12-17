@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.3.0](https://github.com/jabardigitalservice/aegis/compare/v2.2.0...v2.3.0) (2026-12-17)
+
+
+### Features
+
+* add OSV-Scanner SBOM action ([e82d25e](https://github.com/jabardigitalservice/aegis/commit/e82d25efaa2e89f1cae423eb0f8e5022fa8c85609bb5dc65af67e73b2ce0aed9))
+* add reusable dependency vulnerability scan ([7042e29](https://github.com/jabardigitalservice/aegis/commit/7042e296b9159aa897d2db735df82c307b1f9893d3b3a2e6fae6661aba3081d5))
+
+## [2.2.0](https://github.com/jabardigitalservice/aegis/compare/v2.1.0...v2.2.0) (2026-12-17)
+
+
+### Features
+
+* update skill aegis ([db316d3](https://github.com/jabardigitalservice/aegis/commit/db316d394747650caccff6896fab3bbddb718552cff3183d183142e4a68d2e7c))
+* update skill aegis ([ce11d8a](https://github.com/jabardigitalservice/aegis/commit/ce11d8a361f163e8b09aa7cd1477a0d67f240526b709a4ba04bca0a158de028c))
+
 ## [2.1.0](https://github.com/jabardigitalservice/aegis/compare/v2.0.0...v2.1.0) (2026-12-16)
 
 

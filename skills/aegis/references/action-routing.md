@@ -10,10 +10,17 @@ In Codex, type `$aegis` in the prompt composer and select the skill when it appe
 | --- | --- | --- |
 | `$aegis deploy-fe` | Build a Node frontend and push the Docker image in one step. | A workflow step using `deploy/deploy-fe`. |
 | `$aegis docker-build-push` | Build an image from a Dockerfile and push it to a registry. | A workflow step using `common/docker-build-push`. |
+<<<<<<< HEAD
 | `$aegis update-image-tag` | Update the image tag in a GitOps manifest repository after the image push. | A workflow step using `deploy/update-image-tag` in the same job as the push. |
 | `$aegis osv-scanner` | Scan application dependencies for known vulnerabilities. | A caller workflow based on the [weekly OSV-Scanner template](../assets/osv-scanner.yml). |
 
 Treat the first word after `$aegis` as a mode when it matches this table. Use the rest of the prompt and the workflow context for configuration. If the user calls only `$aegis` and the context identifies a workflow need, use the matching route below. If the need is unclear, offer the mode prompts above with their scopes, invite the user to describe any other workflow need, and wait for their choice.
+=======
+| `$aegis update-image-tag` | Update the image tag in a GitOps manifest repository after the image push. | A workflow step based on the [GitLab staging template](../assets/update-image-tag.yml), in the same job as the push. |
+| `$aegis dummy-values` | Generate synthetic inputs for all Aegis actions. Append an action name or path to select one. | Copyable YAML snippets from [Dummy input examples](dummy-values.md). |
+
+Treat the first word after `$aegis` as a mode when it matches this table. Use the rest of the prompt and the workflow context for configuration. If the user calls only `$aegis` and the context identifies a workflow need, use the matching route below. If the need is unclear, offer the modes above with their scopes and invite the user to describe any other workflow need.
+>>>>>>> origin/main
 
 ## Routing by workflow need
 
