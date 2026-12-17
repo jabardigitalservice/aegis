@@ -2,7 +2,7 @@
 
 # Aegis
 
-Aegis is a set of GitHub Actions composite actions for CI/CD, grouped by domain.
+Aegis provides reusable steps for GitHub Actions workflows that build and deploy software (CI/CD). These steps are called composite actions. Aegis groups them by purpose.
 
 ## Usage
 
@@ -12,11 +12,11 @@ Call an action with its folder path and the major version tag:
 - uses: jabardigitalservice/aegis/fe/setup-node-cache@v2
 ```
 
-`@v2` always points to the latest `v2.x.y` release. If you need a build that does not change, pin a full tag (for example `@v2.0.0`) or a commit SHA. `@v1` stays on `v1.4.0`.
+`@v2` always points to the latest `v2.x.y` release. If you need a fixed version of the action, use a full tag such as `@v2.0.0` or a commit SHA (the ID of a Git commit). `@v1` stays on `v1.4.0`.
 
 ## Use with an AI agent
 
-This repository also contains the `aegis` skill (`skills/aegis/SKILL.md`). With the skill, an AI agent in another repository writes workflows that call the Aegis actions. It does not write the steps again. This repository is private. Each method below needs git access (SSH or `gh auth login`) to `jabardigitalservice/aegis`.
+The `aegis` skill (`skills/aegis/SKILL.md`) tells an AI agent how to use Aegis actions in workflows for another repository. The skill lets the agent reuse the steps in those actions. Aegis is private, so each installation method below needs Git access to `jabardigitalservice/aegis` through SSH or `gh auth login`.
 
 Claude Code, per person (Claude Code 2.1.275 or later):
 
@@ -73,14 +73,14 @@ In Claude Code, the plugin content comes from the `v2` tag, not from `main`. The
 | --- | --- |
 | [`fe/setup-node-cache`](#fesetup-node-cache) | Sets up Node.js and the dependency cache, then installs from the lockfile |
 | [`common/docker-build-push`](#commondocker-build-push) | Builds a Docker image with a layer cache, then pushes all tags to the registry |
-| [`common/telegram-notify`](#commontelegram-notify) | Sends a JSA-format deploy notification to Telegram |
+| [`common/telegram-notify`](#commontelegram-notify) | Sends a JSA-format deployment notification to Telegram |
 | [`common/vault-inject-secrets`](#commonvault-inject-secrets) | Reads secrets from HashiCorp Vault with a GitHub OIDC login and exports them as environment variables |
 | [`deploy/deploy-fe`](#deploydeploy-fe) | Sets up Node, builds the frontend, builds and pushes the image, and optionally sends a Telegram notification, in one step |
 | [`deploy/update-image-tag`](#deployupdate-image-tag) | Sets the image tag in a YAML file of a manifest repository, then commits and pushes with a deploy key |
 
 ### fe/setup-node-cache
 
-The action finds the package manager from the lockfile (`pnpm-lock.yaml` → pnpm, `package-lock.json` → npm). It sets up Node.js, restores the dependency cache, then runs `pnpm install --frozen-lockfile` or `npm ci`.
+The action uses the lockfile, which records dependency versions, to choose the package manager. It uses pnpm for `pnpm-lock.yaml` and npm for `package-lock.json`. It sets up Node.js, restores the saved dependencies from the cache, and then runs `pnpm install --frozen-lockfile` or `npm ci`.
 
 A pnpm project must have the `packageManager` field in `package.json`, for example `"packageManager": "pnpm@10.30.1"`.
 
@@ -104,9 +104,9 @@ steps:
 
 ### common/docker-build-push
 
-The action builds an image from a Dockerfile, keeps the layer cache in the registry (`<registry>/<image>:buildcache`), then pushes all tags. It always pulls the base image again. The image goes into the local Docker first and is pushed after that. If the build fails, no tag is pushed. You can use the action on a self-hosted runner that has Docker.
+The action builds an image from a Dockerfile, keeps the layer cache in the registry (`<registry>/<image>:buildcache`), then pushes all tags. It always pulls the base image again. The action loads the image into Docker on the runner before it pushes the image. If the build fails, the action does not push any tags. You can use the action on a self-hosted runner that has Docker.
 
-The event sets the tags:
+The workflow event determines which tags the action uses.
 
 | Event | Tags |
 | --- | --- |
@@ -128,7 +128,7 @@ The event sets the tags:
 | --- | --- |
 | `tags` | The pushed tags, comma-separated |
 
-Example workflow: a push to the `staging` branch builds staging. A published release builds production.
+In this example, a push to the `staging` branch builds the staging image. A published release builds the production image.
 
 ```yaml
 name: Build & push image
@@ -163,7 +163,7 @@ jobs:
 
 ### common/telegram-notify
 
-The action sends a deploy notification to a Telegram chat or topic with [`appleboy/telegram-action`](https://github.com/appleboy/telegram-action). The HTML format is fixed:
+The action sends a deployment notification to a Telegram chat or topic with [`appleboy/telegram-action`](https://github.com/appleboy/telegram-action). The HTML format is fixed:
 
 ```
 Update to <environment>!!!
@@ -172,7 +172,7 @@ Update to <environment>!!!
 See update: https://github.com/<repo>/commit/<7-character sha>
 ```
 
-The default environment is `production` for a release and the branch name for a push. The action escapes the environment, the actor, and the service name for HTML. If Telegram rejects the message (for example, for a wrong token or chat ID), the step fails. The action runs as a Docker container, so it needs a Linux runner with Docker.
+The default environment is `production` for a release and the branch name for a push. The action escapes the environment, the actor, and the service name for HTML. If Telegram rejects the message, the step fails. An incorrect token or chat ID can cause this error. The action runs as a Docker container, so it needs a Linux runner with Docker.
 
 | Input | Default | Description |
 | --- | --- | --- |
@@ -195,7 +195,7 @@ The default environment is `production` for a release and the branch name for a 
 
 The action reads secrets from the KV v2 engine of HashiCorp Vault and exports them as environment variables for the later steps of the job. It calls [`hashicorp/vault-action`](https://github.com/hashicorp/vault-action), which masks each value in the log.
 
-The login uses GitHub OIDC: GitHub signs a short-lived ID token for the job, and Vault examines it. The repository stores no Vault credential, so the action has no input for a Vault token. The job needs the `id-token: write` permission. A pull request from a fork does not get an ID token.
+The login uses GitHub OIDC. GitHub signs a short-lived ID token for the job, and Vault uses that token to check the job's identity. The repository stores no Vault credential, so the action has no input for a Vault token. The job needs the `id-token: write` permission. A pull request from a fork does not get an ID token.
 
 | Input | Default | Description |
 | --- | --- | --- |
@@ -208,7 +208,7 @@ The path in `secrets` is the API path, with `/data/` after the mount. For the Va
 
 An entry cannot span two lines. A `;` at the end of an entry is optional. To write two entries on one line, put a `;` between them.
 
-Each repository can read two groups of paths: its own path `secret/data/<organization>/<repository>/*`, and the shared path `secret/data/<organization>/shared/*`.
+Each repository can read its own path, `secret/data/<organization>/<repository>/*`, and the shared path, `secret/data/<organization>/shared/*`.
 
 Example: the database URL comes from the path of the repository. The registry credentials come from the shared path. Replace `<organization>` with the name of your GitHub organization, and `<organization-role>` with the name of its Vault role.
 
@@ -238,10 +238,10 @@ jobs:
       - run: ./migrate.sh  # A script of your project that reads DATABASE_URL.
 ```
 
-Behavior:
+Secrets are available to every later step in the job, including the install scripts of npm packages.
 
-- Each later step in the job can read the variables, also the install scripts of npm packages. Call the action immediately before the steps that need the values.
-- A frontend build writes its variables (for example `VITE_API_URL`) into public files. Do not give a secret value to a frontend build.
+- Call the action immediately before the steps that need the values.
+- Do not give a secret value to a frontend build. The build writes its variables, such as `VITE_API_URL`, into public files.
 - With the key `*`, each person who can write to the path can also set other variables in the job, for example `LD_PRELOAD`. Name the keys one by one if other people can write to the path.
 - If a path has no `/data/`, the action stops before the login and names the path.
 - If Vault rejects the login, or if a path or a key does not exist, the action stops with an error and exports nothing.
@@ -294,7 +294,7 @@ A Vault administrator does these steps. The Vault server must have HTTPS access 
 
 Always set `repository_owner` in `bound_claims`. GitHub signs the ID tokens of all organizations, and a workflow of any organization can request a token for any audience. Thus `bound_audiences` alone does not protect the role. Without `repository_owner`, a repository of another organization can log in and read the shared path.
 
-Keep the token time short, because the action does not revoke the Vault token after the job.
+Keep the token lifetime short because the action does not revoke the Vault token after the job.
 
 > [!WARNING]
 > - A job on any branch of a repository can read all paths of that repository, also `/prod`. The role does not examine the branch or the environment.
@@ -304,9 +304,9 @@ Keep the token time short, because the action does not revoke the Vault token af
 
 This action joins `fe/setup-node-cache` and `common/docker-build-push` in one step. It sets up Node and the dependencies, and runs the build script with the package manager of the project (`npm run build` or `pnpm run build`). Then it builds and pushes the image. The Dockerfile of the project copies the build output into the image. The tag rules are the same as for `common/docker-build-push`.
 
-Give the env that the build needs (for example `VITE_API_URL`) with `env:` on this step. The actions inside are called at the same version as `deploy-fe`.
+Set the environment variables that the build needs, such as `VITE_API_URL`, with `env:` on this step. The actions that `deploy-fe` calls use the same version as `deploy-fe`.
 
-If the input or Vault supplies a Telegram token, `deploy-fe` sends a deploy notification with [`common/telegram-notify`](#commontelegram-notify) after a successful image push. The format and the environment rule are the same as for that action. With a token, a target chat ID is required, and the action examines it before the build. The notification needs a Linux runner with Docker. Without a token from the input or from Vault, the action skips the notification.
+If the input or Vault supplies a Telegram token, `deploy-fe` sends a deployment notification with [`common/telegram-notify`](#commontelegram-notify) after a successful image push. The format and the environment rule are the same as for that action. If you supply a token, supply a target chat ID. The action makes sure that it has a chat ID before the build. The notification needs a Linux runner with Docker. Without a token from the input or from Vault, the action skips the notification.
 
 | Input | Default | Description |
 | --- | --- | --- |
@@ -362,7 +362,7 @@ FROM nginx:1.31-alpine
 COPY dist/ /usr/share/nginx/html/
 ```
 
-Example workflow: a push to the `staging` branch deploys staging. A published release deploys production.
+In this example, a push to the `staging` branch deploys to staging. A published release deploys to production.
 
 ```yaml
 name: Deploy FE
@@ -404,11 +404,11 @@ jobs:
 
 This action writes the image tag into a manifest repository. A manifest repository is a git repository that holds the deploy YAML, for example Helm values that Argo CD reads. The action clones it over SSH with a deploy key, which is an SSH key with access to one repository only. It sets one value in one YAML file, then commits and pushes directly to the branch.
 
-The default host is gitlab.com. The clone goes into a temporary folder in the workspace, and the key goes into `RUNNER_TEMP`. After the run, also after an error, the action removes the folder, the key, and its known_hosts file.
+The default host is gitlab.com. The clone goes into a temporary folder in the workspace, and the key goes into `RUNNER_TEMP`. The action removes the folder, the key, and its known_hosts file when it finishes or stops with an error.
 
 The action changes only the text of that value. Comments, blank lines, indentation, and quotes in the file stay the same. If YAML reads the tag as a number (for example `1.10`), the action puts quotes around it.
 
-If `tag` is empty, the action uses the immutable tag of [`common/docker-build-push`](#commondocker-build-push): `X.Y.Z` for a release, and `<branch>-<sha7>` for other events. It never uses `latest`. If the tag stays the same, a GitOps tool does not see a change.
+If `tag` is empty, the action uses the fixed tag from [`common/docker-build-push`](#commondocker-build-push): `X.Y.Z` for a release, and `<branch>-<sha7>` for other events. It never uses `latest`. If the tag stays the same, a GitOps tool does not see a change.
 
 Behavior:
 
@@ -436,7 +436,7 @@ The action has the published host keys of gitlab.com and github.com, and it does
 | `path` | required | yq path of the tag value, for example `.image.tag` |
 | `tag` | `''` | The image tag. Empty means the immutable tag of `common/docker-build-push` |
 
-Example workflow: after the image push, the staging values get the new tag.
+In this example, the workflow writes the new tag to the staging values file after it pushes the image.
 
 ```yaml
       - uses: jabardigitalservice/aegis/deploy/deploy-fe@v2
@@ -463,7 +463,7 @@ Example workflow: after the image push, the staging values get the new tag.
 6. Add a section to this README: the purpose, the input and output tables, and a usage example.
 7. Add the action to the index in `skills/aegis/SKILL.md`: when to use it, the required inputs, and the facts that `action.yml` does not show. The `version` in `.claude-plugin/plugin.json` increases automatically at each release, so plugin users get the new index.
 
-Write all repository content in English: documentation, action descriptions, script messages, comments, test names, and commit messages. The only exception is the older entries in `CHANGELOG.md`, which keep their original language.
+Write all repository content in English. This includes documentation, action descriptions, script messages, comments, test names, and commit messages. The only exception is the older entries in `CHANGELOG.md`, which keep their original language.
 
 Each PR runs yamllint, actionlint, the internal domain check, and all test jobs. Example hosts in the documentation and inputs use `registry.example.com`, not an internal domain.
 
@@ -477,4 +477,4 @@ Each PR runs yamllint, actionlint, the internal domain check, and all test jobs.
 
 The first release was `v1.0.0`. A pre-release tag (for example `v1.3.0-rc.1`) or a tag that is not `vX.Y.Z` does not move the major tag. Make releases through the release PR. A release that you make manually on the Releases page does not move the major tag.
 
-One-time setup in the repository: in Settings → Actions → General, turn on "Allow GitHub Actions to create and approve pull requests". release-please needs this setting to open the release PR.
+To set up the repository, go to Settings → Actions → General and turn on "Allow GitHub Actions to create and approve pull requests". release-please needs this setting to open the release PR.
