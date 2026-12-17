@@ -1,0 +1,16 @@
+name: OSV scan SBOM
+description: Scan one generated SBOM for known dependency vulnerabilities before publishing an artifact.
+
+inputs:
+  sbom:
+    description: Workspace-relative path to a CycloneDX or SPDX JSON SBOM with Package URLs.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Scan the SBOM
+      shell: bash
+      env:
+        SBOM_PATH: ${{ inputs.sbom }}
+      run: bash "$GITHUB_ACTION_PATH/scan.sh"

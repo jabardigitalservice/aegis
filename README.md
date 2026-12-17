@@ -67,16 +67,66 @@ To update in Claude Code, run `claude plugin update aegis@aegis`. In other agent
 
 In Claude Code, the plugin content comes from the `v2` tag, not from `main`. The skill and the actions always have the same version. An index entry for a new action reaches users with the next release. Other agents read the default branch, so their skill can name an action that is not released yet.
 
+## Dependency vulnerability scan
+
+The reusable OSV-Scanner workflow checks the calling repository's supported dependency manifests and lockfiles for known vulnerabilities. On a pull request, it reports findings introduced by the change. A scheduled or manual run reports all findings on the scanned ref. This is software composition analysis (SCA). Use a separate SAST check for vulnerabilities in application source code.
+
+After the Aegis release that includes this workflow, add the following workflow to an application repository that has a committed lockfile. Change `main` to the application's default branch as needed. The schedule runs every Monday at 12:30 UTC. For an on-demand full scan, select the default branch when starting a manual run.
+
+Aegis is private. In Aegis **Settings → Actions → General → Access**, allow the private application repository to use Aegis workflows. If the application repository restricts which actions and workflows can run, its policy must allow Aegis and Google's OSV-Scanner workflows. [GitHub's reusable workflow access rules](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations#access-to-reusable-workflows)
+
+```yaml
+name: Dependency vulnerability scan
+
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '30 12 * * 1'
+  workflow_dispatch:
+
+jobs:
+  dependency-scan:
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: jabardigitalservice/aegis/.github/workflows/dependency-scan.yml@v2
+```
+
+The scan fails its check on findings. Open the run under **Actions** and inspect the scanner job for details. GitHub only blocks merging if you make the pull request scan a required status check. Leave it optional during the pilot.
+
+The workflow leaves GitHub Code Scanning uploads disabled. Download the SARIF report from the run's artifacts, including on private repositories without GitHub Code Security. Google's reusable workflows declare `security-events: write`, so callers must grant it even with Code Scanning upload disabled. Start with human-authored pull requests from branches in the same repository. Runs triggered by forks or Dependabot can receive a read-only token and may fail to start the scan. [GitHub's Dependabot permissions](https://docs.github.com/en/code-security/reference/supply-chain-security/troubleshoot-dependabot/dependabot-on-actions)
+
 ## Actions
 
 | Action | Purpose |
 | --- | --- |
 | [`fe/setup-node-cache`](#fesetup-node-cache) | Sets up Node.js and the dependency cache, then installs from the lockfile |
 | [`common/docker-build-push`](#commondocker-build-push) | Builds a Docker image with a layer cache, then pushes all tags to the registry |
+| [`common/osv-scan-sbom`](#commonosv-scan-sbom) | Scans an SBOM for known dependency vulnerabilities before publishing |
 | [`common/telegram-notify`](#commontelegram-notify) | Sends a JSA-format deployment notification to Telegram |
 | [`common/vault-inject-secrets`](#commonvault-inject-secrets) | Reads secrets from HashiCorp Vault with a GitHub OIDC login and exports them as environment variables |
 | [`deploy/deploy-fe`](#deploydeploy-fe) | Sets up Node, builds the frontend, builds and pushes the image, and optionally sends a Telegram notification, in one step |
 | [`deploy/update-image-tag`](#deployupdate-image-tag) | Sets the image tag in a YAML file of a manifest repository, then commits and pushes with a deploy key |
+
+### common/osv-scan-sbom
+
+Run this step after an earlier step generates a software bill of materials (SBOM) in the same job. OSV-Scanner checks the packages in that file against the OSV database and writes findings to the job log. Findings, an unreadable SBOM, or a scanner error fail the step. A later image push runs only if the scan succeeds under GitHub's default step conditions.
+
+| Input | Required | Description |
+| --- | --- | --- |
+| `sbom` | Yes | Path relative to the job workspace. Use CycloneDX JSON (`*.cdx.json` or `bom.json`) or SPDX JSON (`*.spdx.json`) with Package URLs. |
+
+Use a Linux runner with Docker and network access to GitHub Container Registry and the OSV API. The step has no outputs and needs no GitHub security permissions.
+
+```yaml
+- uses: jabardigitalservice/aegis/common/osv-scan-sbom@v2
+  with:
+    sbom: build/app.cdx.json
+```
+
+Use a release that includes this action. To compare pull requests or run a scheduled scan, use the [dependency vulnerability scan workflow](#dependency-vulnerability-scan).
 
 ### fe/setup-node-cache
 

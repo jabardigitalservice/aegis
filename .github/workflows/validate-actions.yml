@@ -28,6 +28,21 @@ jobs:
       - name: Internal domain check
         run: bash .github/scripts/check-internal-domain.sh
 
+  test-common-osv-scan-sbom:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test SBOM path and scanner exit handling
+        run: bash tests/common/osv-scan-sbom/scan.test.sh
+      - uses: ./common/osv-scan-sbom
+        with:
+          sbom: tests/fixtures/osv-sbom/no-findings.cdx.json
+      - uses: ./common/osv-scan-sbom
+        with:
+          sbom: tests/fixtures/osv-sbom/no-findings.spdx.json
+      - name: Verify scanner findings and parsing errors
+        run: bash tests/common/osv-scan-sbom/live.test.sh
+
   test-fe-setup-node-cache:
     runs-on: ubuntu-latest
     strategy:
