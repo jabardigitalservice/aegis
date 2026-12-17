@@ -23,6 +23,7 @@ Treat the first word after `$aegis` as a mode when it matches this table. Use th
 | Run lint, tests, or other project steps before publishing the image | `fe/setup-node-cache` → project steps → `common/docker-build-push` | Runs project checks and any separate build before the image push. |
 | Build and push an image from a Dockerfile | `common/docker-build-push` | Builds the image, derives tags from the workflow event, and pushes to the registry. Prepare any artifacts the Dockerfile expects first. |
 | Load Vault KV v2 secrets | `common/vault-inject-secrets` | Exposes secrets as environment variables to later steps. For secrets needed only within `deploy/deploy-fe`, use its built-in Vault inputs. |
+| Scan an SBOM generated earlier in a job | `common/osv-scan-sbom` | Checks the SBOM for known dependency vulnerabilities before publishing. |
 | Update an image tag in a GitOps manifest repository | `deploy/update-image-tag` | Updates one YAML value. Run it after the image push in the same job. |
 | Send a Telegram deployment notification | `common/telegram-notify` | Run after the final deployment step. If the image push is the final step and uses `deploy/deploy-fe`, use its built-in Telegram inputs. |
 | Handle a step with no matching Aegis action | Normal GitHub Actions step | Use a shell command or another action suited to the task. |

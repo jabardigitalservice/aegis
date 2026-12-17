@@ -28,6 +28,49 @@ jobs:
       - name: Internal domain check
         run: bash .github/scripts/check-internal-domain.sh
 
+  test-common-osv-scan-sbom:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - case: clean
+            expected: success
+          - case: findings
+            expected: failure
+          - case: malformed
+            expected: failure
+          - case: missing
+            expected: failure
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test SBOM path and scanner exit handling
+        if: matrix.case == 'clean'
+        run: bash tests/common/osv-scan-sbom/scan.test.sh
+      - name: Prepare SBOM
+        env:
+          SCAN_CASE: ${{ matrix.case }}
+        run: |
+          fixture=tests/fixtures/osv-sbom/no-findings.cdx.json
+          case "$SCAN_CASE" in
+            clean) cp "$fixture" ci-scan.cdx.json ;;
+            findings)
+              jq '.components[0] |= (.name = "lodash" | .version = "4.17.20" | .purl = "pkg:npm/lodash@4.17.20")' \
+                "$fixture" > ci-scan.cdx.json
+              ;;
+            malformed) printf '{invalid JSON\n' > ci-scan.cdx.json ;;
+          esac
+      - id: scan
+        uses: ./common/osv-scan-sbom
+        continue-on-error: true
+        with:
+          sbom: ci-scan.cdx.json
+      - name: Check scanner outcome
+        env:
+          ACTUAL: ${{ steps.scan.outcome }}
+          EXPECTED: ${{ matrix.expected }}
+        run: test "$ACTUAL" = "$EXPECTED"
+
   test-fe-setup-node-cache:
     runs-on: ubuntu-latest
     strategy:

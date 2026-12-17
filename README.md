@@ -104,10 +104,29 @@ The workflow leaves GitHub Code Scanning uploads disabled. Download the SARIF re
 | --- | --- |
 | [`fe/setup-node-cache`](#fesetup-node-cache) | Sets up Node.js and the dependency cache, then installs from the lockfile |
 | [`common/docker-build-push`](#commondocker-build-push) | Builds a Docker image with a layer cache, then pushes all tags to the registry |
+| [`common/osv-scan-sbom`](#commonosv-scan-sbom) | Scans an SBOM for known dependency vulnerabilities before publishing |
 | [`common/telegram-notify`](#commontelegram-notify) | Sends a JSA-format deployment notification to Telegram |
 | [`common/vault-inject-secrets`](#commonvault-inject-secrets) | Reads secrets from HashiCorp Vault with a GitHub OIDC login and exports them as environment variables |
 | [`deploy/deploy-fe`](#deploydeploy-fe) | Sets up Node, builds the frontend, builds and pushes the image, and optionally sends a Telegram notification, in one step |
 | [`deploy/update-image-tag`](#deployupdate-image-tag) | Sets the image tag in a YAML file of a manifest repository, then commits and pushes with a deploy key |
+
+### common/osv-scan-sbom
+
+Run this step after an earlier step generates a software bill of materials (SBOM) in the same job. OSV-Scanner checks the packages in that file against the OSV database and writes findings to the job log. Findings, an unreadable SBOM, or a scanner error fail the step. A later image push runs only if the scan succeeds under GitHub's default step conditions.
+
+| Input | Required | Description |
+| --- | --- | --- |
+| `sbom` | Yes | Path relative to the job workspace. Use CycloneDX JSON (`*.cdx.json` or `bom.json`) or SPDX JSON (`*.spdx.json`) with Package URLs. |
+
+Use a Linux runner with Docker and network access to GitHub Container Registry and the OSV API. The step has no outputs and needs no GitHub security permissions.
+
+```yaml
+- uses: jabardigitalservice/aegis/common/osv-scan-sbom@v2
+  with:
+    sbom: build/app.cdx.json
+```
+
+Use a release that includes this action. To compare pull requests or run a scheduled scan, use the [dependency vulnerability scan workflow](#dependency-vulnerability-scan).
 
 ### fe/setup-node-cache
 
