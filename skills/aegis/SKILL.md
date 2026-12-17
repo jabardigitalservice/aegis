@@ -96,7 +96,7 @@ If a workflow writes the new image tag into a manifest repository, use this acti
 
 - Only the user knows the manifest repository, the YAML file, and the yq path. If the request does not give all three, ask for them before you write the workflow. Do not write a placeholder or a guessed value.
 - Required inputs: `repository` (project path with subgroups, for example `group/manifests`), `ssh-key` (deploy key from `secrets.*`), `file` (YAML file), `path` (yq path, for example `.image.tag`).
-- Optional inputs: `host` (default `gitlab.com`), `known-hosts`, `branch` (default `main`), `tag`.
+- Optional inputs: `host` (default `gitlab.com`), `known-hosts`, `branch` (default `master`), `tag`.
 - If the user gives an SSH URL such as `git@gitlab.com:group/manifests.git`, write `repository: group/manifests`. If the host is not gitlab.com, also set `host`, for example `host: github.com`. For gitlab.com, leave out `host`.
 - Leave out `known-hosts` for gitlab.com and github.com, because the action has their host keys. Another host needs it. Then take it from a variable, for example `${{ vars.MANIFESTS_KNOWN_HOSTS }}`, and do not write a host key from memory.
 - Leave `tag` empty to use the immutable tag of `common/docker-build-push` (`X.Y.Z` or `<branch>-<sha7>`). Do not pass `latest`.

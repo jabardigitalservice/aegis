@@ -296,6 +296,11 @@ jobs:
 
   test-deploy-update-image-tag:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        branch: [master, main]
+    env:
+      MANIFEST_BRANCH: ${{ matrix.branch }}
     steps:
       - uses: actions/checkout@v7
       - name: Script tests
@@ -304,25 +309,34 @@ jobs:
           bash tests/deploy/update-image-tag/cleanup.test.sh
       - name: Make a manifest repository from the fixture, and put the fake ssh in front of ssh
         run: |
-          git init -q --bare -b main "$RUNNER_TEMP/remotes/group/manifests.git"
+          git init -q --bare -b "$MANIFEST_BRANCH" "$RUNNER_TEMP/remotes/group/manifests.git"
           git clone -q "$RUNNER_TEMP/remotes/group/manifests.git" "$RUNNER_TEMP/seed"
           cp tests/fixtures/manifests/values.yaml "$RUNNER_TEMP/seed/"
           git -C "$RUNNER_TEMP/seed" add values.yaml
           git -C "$RUNNER_TEMP/seed" -c user.name=ci -c user.email=ci@example.com commit -qm init
-          git -C "$RUNNER_TEMP/seed" push -q origin main
+          git -C "$RUNNER_TEMP/seed" push -q origin "$MANIFEST_BRANCH"
           echo "$GITHUB_WORKSPACE/tests/deploy/update-image-tag/fake-ssh" >> "$GITHUB_PATH"
           echo "FAKE_SSH_ROOT=$RUNNER_TEMP/remotes" >> "$GITHUB_ENV"
           echo "FAKE_SSH_LOG=$RUNNER_TEMP/ssh.log" >> "$GITHUB_ENV"
       # The fake ssh runs the git commands on the local bare repository, so the whole action runs here.
       - uses: ./deploy/update-image-tag
+        if: matrix.branch == 'master'
         with:
+          repository: group/manifests
+          ssh-key: not-a-real-key
+          file: values.yaml
+          path: .image.tag
+      - uses: ./deploy/update-image-tag
+        if: matrix.branch == 'main'
+        with:
+          branch: main
           repository: group/manifests
           ssh-key: not-a-real-key
           file: values.yaml
           path: .image.tag
       - name: The file has the immutable tag of this run, only the tag changed, and nothing stays on the runner
         run: |
-          git --git-dir="$RUNNER_TEMP/remotes/group/manifests.git" show main:values.yaml > "$RUNNER_TEMP/after.yaml"
+          git --git-dir="$RUNNER_TEMP/remotes/group/manifests.git" show "$MANIFEST_BRANCH:values.yaml" > "$RUNNER_TEMP/after.yaml"
           tag=$(yq .image.tag "$RUNNER_TEMP/after.yaml")
           echo "tag: $tag"
           [[ "$tag" == *-"${GITHUB_SHA::7}" ]]

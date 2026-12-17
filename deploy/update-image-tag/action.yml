@@ -19,7 +19,7 @@ inputs:
   branch:
     description: Branch of the manifest repository.
     required: false
-    default: main
+    default: master
   file:
     description: Path of the YAML file in the manifest repository, for example apps/web/values.yaml.
     required: true

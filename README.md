@@ -481,7 +481,7 @@ The action has the published host keys of gitlab.com and github.com, and it does
 | `repository` | required | Project path on the host, with subgroups, for example `group/manifests` |
 | `ssh-key` | required | Private deploy key with write access |
 | `known-hosts` | `''` | Host key lines of the host. Empty means the built-in keys of gitlab.com or github.com |
-| `branch` | `main` | Branch of the manifest repository |
+| `branch` | `master` | Branch of the manifest repository. Set `branch: main` for repositories using main |
 | `file` | required | Path of the YAML file, for example `apps/web/values.yaml` |
 | `path` | required | yq path of the tag value, for example `.image.tag` |
 | `tag` | `''` | The image tag. Empty means the immutable tag of `common/docker-build-push` |
