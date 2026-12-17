@@ -73,6 +73,8 @@ The reusable OSV-Scanner workflow checks the calling repository's supported depe
 
 After the Aegis release that includes this workflow, add the following workflow to an application repository that has a committed lockfile. Change `main` to the application's default branch as needed. The schedule runs every Monday at 12:30 UTC. For an on-demand full scan, select the default branch when starting a manual run.
 
+Aegis is private. In Aegis **Settings → Actions → General → Access**, allow the private application repository to use Aegis workflows. If the application repository restricts which actions and workflows can run, its policy must allow Aegis and Google's OSV-Scanner workflows. [GitHub's reusable workflow access rules](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations#access-to-reusable-workflows)
+
 ```yaml
 name: Dependency vulnerability scan
 
@@ -94,7 +96,7 @@ jobs:
 
 The scan fails its check on findings. Open the run under **Actions** and inspect the scanner job for details. GitHub only blocks merging if you make the pull request scan a required status check. Leave it optional during the pilot.
 
-SARIF upload is disabled, so results are available in the run even on private repositories without GitHub Code Security. Google's reusable workflows declare `security-events: write`, so callers must grant it even with upload disabled. Use this setup for same-repository pull requests during the pilot, where that permission is available.
+The workflow leaves GitHub Code Scanning uploads disabled. Download the SARIF report from the run's artifacts, including on private repositories without GitHub Code Security. Google's reusable workflows declare `security-events: write`, so callers must grant it even with Code Scanning upload disabled. Start with human-authored pull requests from branches in the same repository. Runs triggered by forks or Dependabot can receive a read-only token and may fail to start the scan. [GitHub's Dependabot permissions](https://docs.github.com/en/code-security/reference/supply-chain-security/troubleshoot-dependabot/dependabot-on-actions)
 
 ## Actions
 
