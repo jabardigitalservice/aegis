@@ -67,6 +67,35 @@ To update in Claude Code, run `claude plugin update aegis@aegis`. In other agent
 
 In Claude Code, the plugin content comes from the `v2` tag, not from `main`. The skill and the actions always have the same version. An index entry for a new action reaches users with the next release. Other agents read the default branch, so their skill can name an action that is not released yet.
 
+## Dependency vulnerability scan
+
+The reusable OSV-Scanner workflow checks the calling repository's supported dependency manifests and lockfiles for known vulnerabilities. On a pull request, it reports findings introduced by the change. A scheduled or manual run reports all findings on the scanned ref. This is software composition analysis (SCA). Use a separate SAST check for vulnerabilities in application source code.
+
+After the Aegis release that includes this workflow, add the following workflow to an application repository that has a committed lockfile. Change `main` to the application's default branch as needed. The schedule runs every Monday at 12:30 UTC. For an on-demand full scan, select the default branch when starting a manual run.
+
+```yaml
+name: Dependency vulnerability scan
+
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '30 12 * * 1'
+  workflow_dispatch:
+
+jobs:
+  dependency-scan:
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: jabardigitalservice/aegis/.github/workflows/dependency-scan.yml@v2
+```
+
+The scan fails its check on findings. Open the run under **Actions** and inspect the scanner job for details. GitHub only blocks merging if you make the pull request scan a required status check. Leave it optional during the pilot.
+
+SARIF upload is disabled, so results are available in the run even on private repositories without GitHub Code Security. Google's reusable workflows declare `security-events: write`, so callers must grant it even with upload disabled. Use this setup for same-repository pull requests during the pilot, where that permission is available.
+
 ## Actions
 
 | Action | Purpose |
