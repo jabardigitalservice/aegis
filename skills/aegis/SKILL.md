@@ -1,11 +1,17 @@
 ---
 name: aegis
-description: Aegis provides reusable GitHub Actions steps for CI/CD. Use these steps when you write or update a GitHub Actions CI/CD workflow for a jabardigitalservice repository. Also use them if the user asks for Aegis by name.
+description: Aegis provides reusable GitHub Actions steps and workflows for CI/CD. Use them when writing or updating a jabardigitalservice workflow, setting up OSV-Scanner dependency scans, or responding to a request for Aegis by name.
 ---
 
 # Aegis
 
 Each workflow step that the index below covers calls an Aegis action. All jabardigitalservice repositories then share one tested implementation.
+
+## OSV-Scanner workflow
+
+For `$aegis osv-scanner` or a request for an OSV-Scanner dependency scan, use the [OSV-Scanner template](assets/osv-scanner.yml). Copy it to `.github/workflows/dependency-scan.yml` in the application repository when the user asks for a workflow file. The default trigger runs a full dependency scan every Monday at 12:30 UTC. Change the cron expression, or add pull request or manual triggers, when requested.
+
+Apply the version policy below to the reusable workflow reference. Use `common/osv-scan-sbom` in an existing job when the caller needs to scan an SBOM generated earlier in that job.
 
 ## Steps
 
