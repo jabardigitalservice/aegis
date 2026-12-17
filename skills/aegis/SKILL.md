@@ -44,12 +44,6 @@ If a Node project (npm or pnpm) needs Node.js and a dependency install with a ca
 - Required inputs: none. Optional: `node-version` (default `lts/*`), `working-directory` (default `.`).
 - The action finds the package manager from the lockfile. A pnpm project must have the `packageManager` field in `package.json`.
 
-### `common/docker-build-push`
-
-Use it to build an image from a Dockerfile and push it to a registry.
-
-- Required inputs: `registry` (host, for example `registry.example.com`), `image` (without the host, for example `project/app`), `username`, `password`.
-- Tags from the event: a release `vX.Y.Z` gives `X.Y.Z` and `latest`. A branch push and other events give `<branch>-<sha7>` and `<branch>-latest`.
 ### `common/osv-scan-sbom`
 
 Use this step to scan an SBOM generated earlier in the same job for known dependency vulnerabilities. Place it before the publish step to gate publishing on a successful scan.
@@ -57,6 +51,12 @@ Use this step to scan an SBOM generated earlier in the same job for known depend
 - Required input: `sbom` (workspace-relative path to CycloneDX JSON or SPDX JSON with Package URLs, for example `build/app.cdx.json`).
 - Use a Linux runner with Docker. Findings and scanner errors fail the step and appear in the job log.
 
+### `common/docker-build-push`
+
+Use it to build an image from a Dockerfile and push it to a registry.
+
+- Required inputs: `registry` (host, for example `registry.example.com`), `image` (without the host, for example `project/app`), `username`, `password`.
+- Tags from the event: a release `vX.Y.Z` gives `X.Y.Z` and `latest`. A branch push and other events give `<branch>-<sha7>` and `<branch>-latest`.
 - Run the application build (for example `flutter build web`) as a step before this action.
 
 ### `common/telegram-notify`
