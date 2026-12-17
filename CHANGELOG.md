@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.0.0](https://github.com/jabardigitalservice/aegis/compare/v2.3.0...v3.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* update-image-tag now defaults to master. Callers using main must set branch: main.
+
+### Features
+
+* default manifest updates to master ([4849796](https://github.com/jabardigitalservice/aegis/commit/4849796bb7e192a92f31343cefe3939a5bbca8a739cc32a1f2823e0e742726d8))
+
 ## [2.3.0](https://github.com/jabardigitalservice/aegis/compare/v2.2.0...v2.3.0) (2026-12-17)
 
 
