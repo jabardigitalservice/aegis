@@ -63,9 +63,17 @@ Other agents (Cursor, OpenCode, Windsurf, and so on):
 npx skills@latest add jabardigitalservice/aegis -a <agent>
 ```
 
-To update in Claude Code, run `claude plugin update aegis@aegis`. In other agents, run the install command again.
+To update in Claude Code, run `claude plugin marketplace update aegis`, then `claude plugin update aegis@aegis`. In other agents, run the install command again.
 
-In Claude Code, the plugin content comes from the `v2` tag, not from `main`. The skill and the actions always have the same version. An index entry for a new action reaches users with the next release. Other agents read the default branch, so their skill can name an action that is not released yet.
+In Claude Code, the plugin content comes from the major tag of the latest release, not from `main`. The marketplace names that tag, so a new major version reaches you only after Claude Code refreshes the marketplace. If Claude Code says that it couldn't refresh the marketplace and the plugin stays at an old version, add the marketplace again:
+
+```bash
+claude plugin marketplace remove aegis
+claude plugin marketplace add jabardigitalservice/aegis
+claude plugin install aegis@aegis
+```
+
+The skill and the actions always have the same version. An index entry for a new action reaches users with the next release. Other agents read the default branch, so their skill can name an action that is not released yet.
 
 ## Dependency vulnerability scan
 
@@ -512,7 +520,7 @@ In this example, the workflow writes the new tag to the staging values file afte
 
 Write all repository content in English. This includes documentation, action descriptions, script messages, comments, test names, and commit messages. The only exception is the older entries in `CHANGELOG.md`, which keep their original language.
 
-Each PR runs yamllint, actionlint, the internal domain check, and all test jobs. Example hosts in the documentation and inputs use `registry.example.com`, not an internal domain.
+Each PR runs yamllint, actionlint, the internal domain check, the marketplace ref check, and all test jobs. Example hosts in the documentation and inputs use `registry.example.com`, not an internal domain.
 
 ## Releases
 
@@ -521,6 +529,8 @@ Each PR runs yamllint, actionlint, the internal domain check, and all test jobs.
 1. Write each commit to `main` (or the PR title, for a squash merge) in the [Conventional Commits](https://www.conventionalcommits.org/) format. `fix:` increases the patch version. `feat:` increases the minor version. `feat!:` or a `BREAKING CHANGE:` footer increases the major version.
 2. At each push to `main`, release-please opens or updates the release PR. The PR contains the next version, `CHANGELOG.md`, and the `version` in `.claude-plugin/plugin.json`.
 3. Merge the release PR. The workflow makes the `vX.Y.Z` tag and the GitHub Release, then moves the major tag `vX` to the same commit. Users of `@vX` get this release immediately.
+
+Claude Code installs the plugin from the major tag that `.claude-plugin/marketplace.json` names. release-please does not change that `ref`, so the workflow sets it to the major tag of the next version on the release PR branch after every update of the release PR. The marketplace ref check in CI fails on `main` if the ref and the version in `.claude-plugin/plugin.json` disagree.
 
 The first release was `v1.0.0`. A pre-release tag (for example `v1.3.0-rc.1`) or a tag that is not `vX.Y.Z` does not move the major tag. Make releases through the release PR. A release that you make manually on the Releases page does not move the major tag.
 
