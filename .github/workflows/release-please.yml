@@ -31,3 +31,31 @@ jobs:
           git fetch --depth=1 origin "$SHA"
           git push --force origin "$SHA:refs/tags/$major"
           echo "$major -> $TAG ($SHA)"
+      # release-please does not change the Claude Code marketplace ref, so a major release would leave users on the old major tag.
+      # It runs after every update because release-please rewrites the release PR branch and drops this commit.
+      - uses: actions/checkout@v7
+        if: steps.release.outputs.release_created != 'true'
+      - name: Set the marketplace ref on the release PR
+        if: steps.release.outputs.release_created != 'true'
+        env:
+          BRANCH: release-please--branches--main
+        run: |
+          if ! git fetch --depth=1 origin "$BRANCH"; then
+            echo "No release PR."
+            exit 0
+          fi
+          git checkout FETCH_HEAD
+          major=$(bash .github/scripts/major-tag.sh "v$(jq -r .version .claude-plugin/plugin.json)")
+          if [ -z "$major" ]; then
+            echo "The next version is not X.Y.Z. The marketplace ref stays as it is."
+            exit 0
+          fi
+          sed -i -E "s/\"ref\": \"v[0-9]+\"/\"ref\": \"$major\"/" .claude-plugin/marketplace.json
+          if git diff --quiet; then
+            echo "The marketplace ref is already $major."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore: install the Claude Code plugin from the $major tag"
+          git push origin "HEAD:$BRANCH"
