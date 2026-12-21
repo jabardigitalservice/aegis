@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.0.1](https://github.com/jabardigitalservice/aegis/compare/v3.0.0...v3.0.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* install the Claude Code plugin from the v3 tag and keep the ref … ([07ef2e5](https://github.com/jabardigitalservice/aegis/commit/07ef2e500b5f2ecbb8e90de95a03e83a10d38bd6401d3b7af2d8e8f19aefe5b1))
+* install the Claude Code plugin from the v3 tag and keep the ref in step ([3afc566](https://github.com/jabardigitalservice/aegis/commit/3afc56664f91859a6c50a5109c4fcb9a317ca41af3a3e794eccd0091302d1759))
+
 ## [3.0.0](https://github.com/jabardigitalservice/aegis/compare/v2.3.0...v3.0.0) (2026-12-17)
 
 
