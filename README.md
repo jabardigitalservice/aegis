@@ -9,10 +9,12 @@ Aegis provides reusable steps for GitHub Actions workflows that build and deploy
 Call an action with its folder path and the major version tag:
 
 ```yaml
-- uses: jabardigitalservice/aegis/fe/setup-node-cache@v2
+- uses: jabardigitalservice/aegis/fe/setup-node-cache@v3
 ```
 
-`@v2` always points to the latest `v2.x.y` release. If you need a fixed version of the action, use a full tag such as `@v2.0.0` or a commit SHA (the ID of a Git commit). `@v1` stays on `v1.4.0`.
+`@v3` always points to the latest `v3.x.y` release. If you need a fixed version of the action, use a full tag such as `@v3.0.1` or a commit SHA (the ID of a Git commit). The older major tags `v1` and `v2` no longer move.
+
+If you move from `v2`: `deploy/update-image-tag` now writes to the `master` branch of the manifest repository by default. If that repository uses `main`, set `branch: main`.
 
 ## Use with an AI agent
 
@@ -96,7 +98,7 @@ jobs:
       actions: read
       contents: read
       security-events: write
-    uses: jabardigitalservice/aegis/.github/workflows/dependency-scan.yml@v2
+    uses: jabardigitalservice/aegis/.github/workflows/dependency-scan.yml@v3
 ```
 
 Add `workflow_dispatch:` under `on` to enable on-demand full scans, or add `pull_request:` to report new findings on pull requests. The scan fails its check on findings. Open the run under **Actions** and inspect the scanner job for details. GitHub only blocks merging if you make the pull request scan a required status check. Leave it optional during the pilot.
@@ -126,7 +128,7 @@ Run this step after an earlier step generates a software bill of materials (SBOM
 Use a Linux runner with Docker and network access to GitHub Container Registry and the OSV API. The step has no outputs and needs no GitHub security permissions.
 
 ```yaml
-- uses: jabardigitalservice/aegis/common/osv-scan-sbom@v2
+- uses: jabardigitalservice/aegis/common/osv-scan-sbom@v3
   with:
     sbom: build/app.cdx.json
 ```
@@ -151,7 +153,7 @@ A pnpm project must have the `packageManager` field in `package.json`, for examp
 ```yaml
 steps:
   - uses: actions/checkout@v7
-  - uses: jabardigitalservice/aegis/fe/setup-node-cache@v2
+  - uses: jabardigitalservice/aegis/fe/setup-node-cache@v3
     with:
       node-version: 22
   - run: npm test
@@ -208,7 +210,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # Build the application (for example Flutter web) here, before the image build.
-      - uses: jabardigitalservice/aegis/common/docker-build-push@v2
+      - uses: jabardigitalservice/aegis/common/docker-build-push@v3
         with:
           registry: registry.example.com
           image: <project>/<image>
@@ -238,7 +240,7 @@ The default environment is `production` for a release and the branch name for a 
 | `environment` | `''` | Environment in the message. Empty means `production` for a release, or the branch name for a push |
 
 ```yaml
-- uses: jabardigitalservice/aegis/common/telegram-notify@v2
+- uses: jabardigitalservice/aegis/common/telegram-notify@v3
   with:
     token: ${{ secrets.TELEGRAM_TOKEN }}
     to: ${{ secrets.TELEGRAM_TO }}
@@ -276,7 +278,7 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v7
-      - uses: jabardigitalservice/aegis/common/vault-inject-secrets@v2
+      - uses: jabardigitalservice/aegis/common/vault-inject-secrets@v3
         with:
           url: ${{ vars.VAULT_ADDR }}
           role: <organization-role>
@@ -284,7 +286,7 @@ jobs:
             secret/data/${{ github.repository }}/prod DB_URL | DATABASE_URL
             secret/data/<organization>/shared/registry DOCKER_USER | DOCKER_USER
             secret/data/<organization>/shared/registry DOCKER_PASS | DOCKER_PASS
-      - uses: jabardigitalservice/aegis/common/docker-build-push@v2
+      - uses: jabardigitalservice/aegis/common/docker-build-push@v3
         with:
           registry: registry.example.com
           image: <project>/<image>
@@ -393,7 +395,7 @@ If the input or Vault supplies a Telegram token, `deploy-fe` sends a deployment 
 Set all three Vault inputs together and grant the job `contents: read` and `id-token: write`. Follow [Set up Vault](#set-up-vault) for the GitHub login. The login uses the mount `github`. Without these inputs the action skips Vault. In the example, replace `<organization>` with the name of your GitHub organization, and `<organization-role>` with the name of its Vault role.
 
 ```yaml
-- uses: jabardigitalservice/aegis/deploy/deploy-fe@v2
+- uses: jabardigitalservice/aegis/deploy/deploy-fe@v3
   with:
     registry: registry.example.com
     image: project/web
@@ -441,7 +443,7 @@ jobs:
     environment: ${{ github.event_name == 'release' && 'production' || 'staging' }}
     steps:
       - uses: actions/checkout@v7
-      - uses: jabardigitalservice/aegis/deploy/deploy-fe@v2
+      - uses: jabardigitalservice/aegis/deploy/deploy-fe@v3
         env:
           VITE_API_URL: ${{ vars.API_URL }}
         with:
@@ -494,18 +496,19 @@ The action has the published host keys of gitlab.com and github.com, and it does
 In this example, the workflow writes the new tag to the staging values file after it pushes the image.
 
 ```yaml
-      - uses: jabardigitalservice/aegis/deploy/deploy-fe@v2
+      - uses: jabardigitalservice/aegis/deploy/deploy-fe@v3
         with:
           registry: registry.example.com
           image: <project>/<image>
           username: ${{ secrets.HARBOR_USERNAME }}
           password: ${{ secrets.HARBOR_PASSWORD }}
-      - uses: jabardigitalservice/aegis/deploy/update-image-tag@v2
+      - uses: jabardigitalservice/aegis/deploy/update-image-tag@v3
         with:
           repository: <group>/<manifests>
           ssh-key: ${{ secrets.MANIFESTS_DEPLOY_KEY }}
           file: apps/<service>/staging/values.yaml
           path: .image.tag
+          # The default branch is master. If the manifest repository uses main, add: branch: main
 ```
 
 ## Add a new action
@@ -520,7 +523,7 @@ In this example, the workflow writes the new tag to the staging values file afte
 
 Write all repository content in English. This includes documentation, action descriptions, script messages, comments, test names, and commit messages. The only exception is the older entries in `CHANGELOG.md`, which keep their original language.
 
-Each PR runs yamllint, actionlint, the internal domain check, the marketplace ref check, the skill check, and all test jobs. Example hosts in the documentation and inputs use `registry.example.com`, not an internal domain.
+Each PR runs yamllint, actionlint, the internal domain check, the marketplace ref check, the skill check, the doc version check, and all test jobs. Example hosts in the documentation and inputs use `registry.example.com`, not an internal domain.
 
 ## Releases
 
@@ -530,7 +533,7 @@ Each PR runs yamllint, actionlint, the internal domain check, the marketplace re
 2. At each push to `main`, release-please opens or updates the release PR. The PR contains the next version, `CHANGELOG.md`, and the `version` in `.claude-plugin/plugin.json`.
 3. Merge the release PR. The workflow makes the `vX.Y.Z` tag and the GitHub Release, then moves the major tag `vX` to the same commit. Users of `@vX` get this release immediately.
 
-Claude Code installs the plugin from the major tag that `.claude-plugin/marketplace.json` names. release-please does not change that `ref`, so the workflow sets it to the major tag of the next version on the release PR branch after every update of the release PR. The marketplace ref check in CI fails on `main` if the ref and the version in `.claude-plugin/plugin.json` disagree.
+Claude Code installs the plugin from the major tag that `.claude-plugin/marketplace.json` names. release-please does not change that `ref`, so the workflow sets it to the major tag of the next version on the release PR branch after every update of the release PR. The marketplace ref check in CI fails on `main` if the ref and the version in `.claude-plugin/plugin.json` disagree. For a new major version, also change the examples in the README and the skill on the release PR branch. The doc version check fails until you do.
 
 The first release was `v1.0.0`. A pre-release tag (for example `v1.3.0-rc.1`) or a tag that is not `vX.Y.Z` does not move the major tag. Make releases through the release PR. A release that you make manually on the Releases page does not move the major tag.
 
