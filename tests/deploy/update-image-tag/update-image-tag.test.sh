@@ -107,6 +107,16 @@ else
   bad "the path gets the tag" "non-zero exit: $out"
 fi
 
+# yq must count the header lines, or the line of the value is wrong.
+expect_value "a header comment and a document start" "# Helm values
+
+---
+image:
+  tag: 1.0.0" "# Helm values
+
+---
+image:
+  tag: 1.4.0"
 expect_value "double quotes stay" 'image: {tag: "1.0.0"}  # pinned' 'image: {tag: "1.4.0"}  # pinned'
 expect_value "single quotes stay" "image:
   tag: '1.0.0'" "image:
