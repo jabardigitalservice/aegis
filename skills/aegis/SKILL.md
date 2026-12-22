@@ -1,29 +1,23 @@
 ---
 name: aegis
-<<<<<<< HEAD
-description: Aegis provides reusable GitHub Actions steps and workflows for CI/CD. Use them when writing or updating a jabardigitalservice workflow, setting up OSV-Scanner dependency scans, or responding to a request for Aegis by name.
-=======
-description: Use Aegis composite actions to write or update GitHub Actions CI/CD workflows for jabardigitalservice repositories. Use when the user asks for Aegis by name or requests dummy values, sample inputs, or example YAML for one or all Aegis actions.
->>>>>>> origin/main
+description: Aegis provides reusable GitHub Actions steps and workflows for CI/CD. Use when writing or updating a jabardigitalservice workflow, setting up OSV-Scanner dependency scans, when the user asks for Aegis by name, or when they request dummy values, sample inputs, or example YAML for one or all Aegis actions.
 ---
 
 # Aegis
 
 Each workflow step that the index below covers calls an Aegis action. All jabardigitalservice repositories then share one tested implementation.
 
-<<<<<<< HEAD
 ## OSV-Scanner workflow
 
 For `$aegis osv-scanner` or a request for an OSV-Scanner dependency scan, use the [OSV-Scanner template](assets/osv-scanner.yml). Copy it to `.github/workflows/dependency-scan.yml` in the application repository when the user asks for a workflow file. The default trigger runs a full dependency scan every Monday at 12:30 UTC. Change the cron expression, or add pull request or manual triggers, when requested.
 
 Apply the version policy below to the reusable workflow reference. Use `common/osv-scan-sbom` in an existing job when the caller needs to scan an SBOM generated earlier in that job.
-=======
+
 ## Dummy values
 
 For `$aegis dummy-values` or a request for dummy inputs or example YAML, use [Dummy input examples](references/dummy-values.md). Show one labeled YAML step per requested action. If the user names no action or asks for every action, cover the entire index. Include optional inputs when requested and show dependent input groups together. If an action or input has no example, check its `action.yml` and generate a dummy value in the format it expects.
 
 Use the examples as documentation snippets by default. Use synthetic names, reserved `.example` hosts, and dummy `secrets.*` or `vars.*` references. Keep the GitHub references in the update-image-tag template. Generate these values without requesting real configuration, including for Vault and GitOps. If the user asks for a workflow file with dummy values, disable the example job with `if: ${{ false }}` and identify the values to replace before enabling it.
->>>>>>> origin/main
 
 ## Steps
 

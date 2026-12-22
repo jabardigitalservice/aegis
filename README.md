@@ -520,7 +520,7 @@ In this example, the workflow writes the new tag to the staging values file afte
 
 Write all repository content in English. This includes documentation, action descriptions, script messages, comments, test names, and commit messages. The only exception is the older entries in `CHANGELOG.md`, which keep their original language.
 
-Each PR runs yamllint, actionlint, the internal domain check, the marketplace ref check, and all test jobs. Example hosts in the documentation and inputs use `registry.example.com`, not an internal domain.
+Each PR runs yamllint, actionlint, the internal domain check, the marketplace ref check, the skill check, and all test jobs. Example hosts in the documentation and inputs use `registry.example.com`, not an internal domain.
 
 ## Releases
 
