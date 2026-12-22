@@ -28,15 +28,15 @@ Use the examples as documentation snippets by default. Use synthetic names, rese
    - `@vX.Y.Z`, the full tag of the latest release: if the user needs a build that does not change (for example a production workflow) or asks for a pinned version, use this form. A full Aegis tag stays on its release commit. Only the major tag `v3` moves.
    - `@<sha>  # vX.Y.Z`: if the user or the policy of the caller repository requires a SHA pin, use this form.
 
-   For a full tag or SHA pin, find the latest stable release tag. Run the filter only after a successful SSH lookup:
+   For a full tag or SHA pin, find the latest stable release tag. Run the filter only after a successful lookup:
 
    ```bash
    tags=$(git ls-remote --tags --refs --sort=-version:refname \
-     git@github.com:jabardigitalservice/aegis.git 'refs/tags/v*.*.*') &&
+     https://github.com/jabardigitalservice/aegis.git 'refs/tags/v*.*.*') &&
      printf '%s\n' "$tags" | awk '$2 ~ /^refs\/tags\/v[0-9]+\.[0-9]+\.[0-9]+$/ { print substr($2, 11); exit }'
    ```
 
-   If the SSH lookup fails or returns no matching tag, try `gh api repos/jabardigitalservice/aegis/releases/latest --jq .tag_name` and check that it returns a stable `vX.Y.Z` tag. For a SHA pin, resolve that tag to a commit with `gh api repos/jabardigitalservice/aegis/commits/<tag> --jq .sha`. If `gh` is unavailable, query the exact tag and its peeled ref with `git ls-remote --tags git@github.com:jabardigitalservice/aegis.git 'refs/tags/<tag>' 'refs/tags/<tag>^{}'`. Use the peeled SHA for an annotated tag or the direct SHA for a lightweight tag.
+   If the lookup fails or returns no matching tag, try `gh api repos/jabardigitalservice/aegis/releases/latest --jq .tag_name` and check that it returns a stable `vX.Y.Z` tag. For a SHA pin, resolve that tag to a commit with `gh api repos/jabardigitalservice/aegis/commits/<tag> --jq .sha`. If `gh` is unavailable, query the exact tag and its peeled ref with `git ls-remote --tags https://github.com/jabardigitalservice/aegis.git 'refs/tags/<tag>' 'refs/tags/<tag>^{}'`. Use the peeled SHA for an annotated tag or the direct SHA for a lightweight tag.
 
    If you cannot verify the required tag or commit SHA, leave the pin unresolved and tell the user what could not be verified. Use `@v3` only when a moving ref is acceptable. This step is done when every Aegis `uses` line has the same ref and that ref satisfies the requested version policy.
 3. Write the step. Use `uses: jabardigitalservice/aegis/<domain>/<action>@<version>`, set each required input from the index, and take credentials from `secrets.*`. If the user keeps them in Vault, use `common/vault-inject-secrets` and `env.*` instead. Write the trigger, `concurrency`, `environment`, and `permissions` in the workflow, because a composite action cannot set them. When each required input in the index has a value, this step is done.

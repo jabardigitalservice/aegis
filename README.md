@@ -18,7 +18,7 @@ If you move from `v2`: `deploy/update-image-tag` now writes to the `master` bran
 
 ## Use with an AI agent
 
-The `aegis` skill (`skills/aegis/SKILL.md`) tells an AI agent how to use Aegis actions in workflows for another repository. The skill lets the agent reuse the steps in those actions. Aegis is private, so each installation method below needs Git access to `jabardigitalservice/aegis` through SSH or `gh auth login`.
+The `aegis` skill (`skills/aegis/SKILL.md`) tells an AI agent how to use Aegis actions in workflows for another repository. The skill lets the agent reuse the steps in those actions. Aegis is a [public repository](https://github.com/jabardigitalservice/aegis).
 
 Claude Code, per person (Claude Code 2.1.275 or later):
 
@@ -83,7 +83,7 @@ The reusable OSV-Scanner workflow checks the calling repository's supported depe
 
 After the Aegis release that includes this workflow, add the following workflow to an application repository that has a committed lockfile. The schedule runs every Monday at 12:30 UTC on the application's default branch. The Aegis skill generates the same template with `$aegis osv-scanner`.
 
-Aegis is private. In Aegis **Settings → Actions → General → Access**, allow the private application repository to use Aegis workflows. If the application repository restricts which actions and workflows can run, its policy must allow Aegis and Google's OSV-Scanner workflows. [GitHub's reusable workflow access rules](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations#access-to-reusable-workflows)
+If the application repository restricts which actions and workflows can run, its policy must allow Aegis and Google's OSV-Scanner workflows. [GitHub's reusable workflow access rules](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations#access-to-reusable-workflows)
 
 ```yaml
 name: Dependency vulnerability scan
