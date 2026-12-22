@@ -27,6 +27,14 @@ jobs:
         run: bash tests/release/marketplace-ref.test.sh
       - name: Marketplace ref check
         run: bash .github/scripts/check-marketplace-ref.sh
+      - name: Test the doc version check
+        run: bash tests/release/doc-version.test.sh
+      - name: Doc version check
+        run: bash .github/scripts/check-doc-version.sh
+      - name: Test the skill check
+        run: bash tests/lint/check-skill.test.sh
+      - name: Skill check
+        run: bash .github/scripts/check-skill.sh
       - name: Test the internal domain check
         run: bash tests/lint/check-internal-domain.test.sh
       - name: Internal domain check

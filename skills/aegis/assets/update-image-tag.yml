@@ -1,6 +1,7 @@
-- uses: jabardigitalservice/aegis/deploy/update-image-tag@v2
+- uses: jabardigitalservice/aegis/deploy/update-image-tag@v3
   with:
     repository: ${{ vars.GITLAB_REPOSITORY_URL }}
     ssh-key: ${{ secrets.GITLAB_DEPLOY_KEY }}
     file: CHANGE-ME/staging/values.yaml
     path: .images[0].newTag
+    # The default branch is master. If the manifest repository uses main, add: branch: main

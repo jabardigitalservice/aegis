@@ -10,4 +10,4 @@ jobs:
       actions: read
       contents: read
       security-events: write
-    uses: jabardigitalservice/aegis/.github/workflows/dependency-scan.yml@v2
+    uses: jabardigitalservice/aegis/.github/workflows/dependency-scan.yml@v3

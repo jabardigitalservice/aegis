@@ -7,7 +7,7 @@ Use these sample steps independently. Replace the dummy project paths and GitHub
 Both inputs are optional. Omit `with` to use the default Node.js version and project root.
 
 ```yaml
-- uses: jabardigitalservice/aegis/fe/setup-node-cache@v2
+- uses: jabardigitalservice/aegis/fe/setup-node-cache@v3
   with:
     node-version: '22'
     working-directory: apps/demo-web
@@ -16,7 +16,7 @@ Both inputs are optional. Omit `with` to use the default Node.js version and pro
 ## `common/osv-scan-sbom`
 
 ```yaml
-- uses: jabardigitalservice/aegis/common/osv-scan-sbom@v2
+- uses: jabardigitalservice/aegis/common/osv-scan-sbom@v3
   with:
     sbom: build/demo-app.cdx.json
 ```
@@ -24,7 +24,7 @@ Both inputs are optional. Omit `with` to use the default Node.js version and pro
 ## `common/docker-build-push`
 
 ```yaml
-- uses: jabardigitalservice/aegis/common/docker-build-push@v2
+- uses: jabardigitalservice/aegis/common/docker-build-push@v3
   with:
     registry: registry.example
     image: demo-team/demo-web
@@ -40,7 +40,7 @@ Both inputs are optional. Omit `with` to use the default Node.js version and pro
 Use `topic-id` for a forum group. Omit it for a normal chat.
 
 ```yaml
-- uses: jabardigitalservice/aegis/common/telegram-notify@v2
+- uses: jabardigitalservice/aegis/common/telegram-notify@v3
   with:
     token: ${{ secrets.DUMMY_TELEGRAM_TOKEN }}
     to: '-1001234567890'
@@ -54,7 +54,7 @@ Use `topic-id` for a forum group. Omit it for a normal chat.
 Give the job `contents: read` and `id-token: write`. Use the Vault KV v2 `/data/` path and put one key and alias pair on each line.
 
 ```yaml
-- uses: jabardigitalservice/aegis/common/vault-inject-secrets@v2
+- uses: jabardigitalservice/aegis/common/vault-inject-secrets@v3
   with:
     url: https://vault.example
     role: demo-team
@@ -69,7 +69,7 @@ Give the job `contents: read` and `id-token: write`. Use the Vault KV v2 `/data/
 Use registry credentials as a pair. To enable Telegram, supply a token and chat ID together. Omit the Telegram inputs to skip the notification.
 
 ```yaml
-- uses: jabardigitalservice/aegis/deploy/deploy-fe@v2
+- uses: jabardigitalservice/aegis/deploy/deploy-fe@v3
   with:
     registry: registry.example
     image: demo-team/demo-web
