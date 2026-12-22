@@ -37,4 +37,15 @@ expect skills/aegis/assets/a.yml "$use@v2" 1
 expect README.md "uses: actions/checkout@v7" 0
 expect CHANGELOG.md "$use@v2" 0
 
+# git grep fails outside a git repository, so the check must fail and not pass silently.
+dir=$(mktemp -d)
+mkdir "$dir/.claude-plugin"
+printf '{"version":"3.0.1"}' > "$dir/.claude-plugin/plugin.json"
+if (cd "$dir" && GIT_CEILING_DIRECTORIES="$dir" bash "$script" >/dev/null 2>&1); then
+  echo "FAIL  not a git repository: the check passed"; fail=1
+else
+  echo "ok    not a git repository -> fails"
+fi
+rm -rf "$dir"
+
 exit $fail
