@@ -230,7 +230,7 @@ if out=$(run); then
   want="-F /dev/null -i $key -o IdentitiesOnly=yes -o UserKnownHostsFile=\"$known\" -o GlobalKnownHostsFile=/dev/null -o StrictHostKeyChecking=yes"
   if [[ "$log" == *"$want"*"git@gitlab.com git-upload-pack '/group/sub/manifests.git'"* \
     && "$log" == *"$want"*"git@gitlab.com git-receive-pack '/group/sub/manifests.git'"* ]] \
-    && [ "$(cat "$key")" = KEY-LINE ] && [ "$(stat -f %Lp "$key" 2> /dev/null || stat -c %a "$key")" = 600 ] \
+    && [ "$(cat "$key")" = KEY-LINE ] && [ "$(stat -c %a "$key" 2> /dev/null || stat -f %Lp "$key")" = 600 ] \
     && [ "$(grep -c . <<< "$built_in")" = 3 ] && [ "$(cat "$known")" = "$built_in" ]; then
     ok "without host: gitlab.com over SSH, only the deploy key, the strict check with the built-in key"
   else
