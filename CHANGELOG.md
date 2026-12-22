@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.3](https://github.com/jabardigitalservice/aegis/compare/v3.0.2...v3.0.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* update-image-tag works with a manifest that starts with a comment ([44c952c](https://github.com/jabardigitalservice/aegis/commit/44c952ccdbeca0fb6e371c6f64b76ace4a128f8154cb2ef0feb12b288f4a3d3e))
+
 ## [3.0.2](https://github.com/jabardigitalservice/aegis/compare/v3.0.1...v3.0.2) (2026-12-22)
 
 
