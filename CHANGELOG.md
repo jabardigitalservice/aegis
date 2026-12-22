@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.0.2](https://github.com/jabardigitalservice/aegis/compare/v3.0.1...v3.0.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* fail the doc version check when git grep fails ([8c52ac4](https://github.com/jabardigitalservice/aegis/commit/8c52ac44e4fde3daf6d5a13dd8815a24b3886d7597ce3299fd1dbe6291012b24))
+* point the README and skill examples at v3 and check the major in CI ([72ca64e](https://github.com/jabardigitalservice/aegis/commit/72ca64e6f6c111a969735e0a6b2e40b07bd48ca6f3064444d8ac76925cadfbd4))
+* repair the aegis skill on v3 and move the examples to v3 ([a9f35c9](https://github.com/jabardigitalservice/aegis/commit/a9f35c9699258b314aa8ce5bc25a524577c989a653504994f04c59fb9b0a5065))
+* resolve the merge conflict left in the aegis skill and reject it in CI ([fe68769](https://github.com/jabardigitalservice/aegis/commit/fe6876914ba7e6f55b6be906461a670c8f29e8a7ae8a889863a32edf3910c1c6))
+* update the docs for the public repository ([5c4d0b3](https://github.com/jabardigitalservice/aegis/commit/5c4d0b397a04c5b67c55708390a52f9fca40e37843b3f99406ee44d10144baec))
+
 ## [3.0.1](https://github.com/jabardigitalservice/aegis/compare/v3.0.0...v3.0.1) (2026-12-21)
 
 
