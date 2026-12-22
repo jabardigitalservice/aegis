@@ -2,6 +2,7 @@
 # Checks that the Aegis refs in the README and the skill use the major of the plugin's version.
 major=$(jq -r '.version | split(".")[0]' .claude-plugin/plugin.json) || exit 2
 # A ref is an Aegis "uses" value, or a version written as `@vN...` in the text.
+# shellcheck disable=SC2016 # the backtick is part of the pattern
 git grep -noE '(jabardigitalservice/aegis/[^ @`]+|`)@v[0-9]+' -- README.md skills |
   awk -v want="@v$major" '{ ref = $0; sub(/.*@/, "@", ref); if (ref != want) { print; bad = 1 } }
     END { if (bad) { print "These refs do not use " want "."; exit 1 } }'

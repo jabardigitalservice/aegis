@@ -23,13 +23,17 @@ expect() {
   fi
 }
 
+# shellcheck disable=SC2016 # the backticks are file content
+{
+expect skills/aegis/SKILL.md 'Use `@v2` by default.' 1
+expect skills/aegis/SKILL.md 'Use `@vX.Y.Z` to pin.' 0
+}
+
 use="uses: jabardigitalservice/aegis/common/docker-build-push"
 expect README.md "$use@v3" 0
 expect README.md "$use@v3.0.1" 0
 expect README.md "$use@v2" 1
 expect skills/aegis/assets/a.yml "$use@v2" 1
-expect skills/aegis/SKILL.md 'Use `@v2` by default.' 1
-expect skills/aegis/SKILL.md 'Use `@vX.Y.Z` to pin.' 0
 expect README.md "uses: actions/checkout@v7" 0
 expect CHANGELOG.md "$use@v2" 0
 
